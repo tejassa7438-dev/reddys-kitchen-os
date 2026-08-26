@@ -35,13 +35,17 @@ import KitchenPage from "./pages/Kitchen/KitchenPage";
 import AdminDashboard from "./pages/Admin/AdminDashboard";
 import MenuManagement from "./pages/Admin/MenuManagement";
 import OrdersManagement from "./pages/Admin/OrdersManagement";
+import POSPage from "./pages/Admin/POSPage";
 import TableManagement from "./pages/Admin/TableManagement";
 import BillingManagement from "./pages/Admin/BillingManagement";
 import SalesReports from "./pages/Admin/SalesReports";
 import Settings from "./pages/Admin/Settings";
 
+
 function App() {
+
   return (
+
     <BrowserRouter>
 
       <Routes>
@@ -92,6 +96,7 @@ function App() {
           }
         />
 
+
         {/* ================================= */}
         {/* STAFF LOGIN */}
         {/* ================================= */}
@@ -102,6 +107,7 @@ function App() {
             <StaffLoginPage />
           }
         />
+
 
         {/* ================================= */}
         {/* KITCHEN */}
@@ -116,6 +122,7 @@ function App() {
           }
         />
 
+
         {/* ================================= */}
         {/* ADMIN DASHBOARD */}
         {/* ================================= */}
@@ -128,6 +135,7 @@ function App() {
             </ProtectedRoute>
           }
         />
+
 
         {/* ================================= */}
         {/* MENU MANAGEMENT */}
@@ -142,6 +150,7 @@ function App() {
           }
         />
 
+
         {/* ================================= */}
         {/* ORDERS */}
         {/* ================================= */}
@@ -154,6 +163,21 @@ function App() {
             </ProtectedRoute>
           }
         />
+
+
+        {/* ================================= */}
+        {/* POS */}
+        {/* ================================= */}
+
+        <Route
+          path="/admin/pos"
+          element={
+            <ProtectedRoute>
+              <POSPage />
+            </ProtectedRoute>
+          }
+        />
+
 
         {/* ================================= */}
         {/* TABLE MANAGEMENT */}
@@ -168,6 +192,7 @@ function App() {
           }
         />
 
+
         {/* ================================= */}
         {/* BILLING */}
         {/* ================================= */}
@@ -180,6 +205,7 @@ function App() {
             </ProtectedRoute>
           }
         />
+
 
         {/* ================================= */}
         {/* SALES REPORTS */}
@@ -194,6 +220,7 @@ function App() {
           }
         />
 
+
         {/* ================================= */}
         {/* SETTINGS */}
         {/* ================================= */}
@@ -207,6 +234,7 @@ function App() {
           }
         />
 
+
         {/* ================================= */}
         {/* 404 */}
         {/* ================================= */}
@@ -214,21 +242,48 @@ function App() {
         <Route
           path="*"
           element={
-            <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center">
+
+            <div className="
+              min-h-screen
+              bg-zinc-950
+              text-white
+              flex
+              items-center
+              justify-center
+            ">
 
               <div className="text-center">
 
-                <h1 className="text-7xl font-bold text-red-500">
+                <h1 className="
+                  text-7xl
+                  font-bold
+                  text-red-500
+                ">
                   404
                 </h1>
 
-                <p className="text-2xl mt-4">
+
+                <p className="
+                  text-2xl
+                  mt-4
+                ">
                   Page Not Found
                 </p>
 
+
                 <a
                   href="/"
-                  className="inline-block mt-6 bg-red-600 hover:bg-red-700 px-6 py-3 rounded-xl font-semibold transition"
+                  className="
+                    inline-block
+                    mt-6
+                    bg-red-600
+                    hover:bg-red-700
+                    px-6
+                    py-3
+                    rounded-xl
+                    font-semibold
+                    transition
+                  "
                 >
                   Back Home
                 </a>
@@ -236,13 +291,17 @@ function App() {
               </div>
 
             </div>
+
           }
         />
 
       </Routes>
 
     </BrowserRouter>
+
   );
+
 }
+
 
 export default App;

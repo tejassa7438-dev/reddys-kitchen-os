@@ -634,9 +634,29 @@ function KitchenPage() {
 
                             <div>
 
-                              <h4 className="text-lg font-bold">
-                                Batch {index + 1}
-                              </h4>
+                              <div className="flex items-center gap-3">
+
+                                <h4 className="text-lg font-bold">
+                                  Batch {index + 1}
+                                </h4>
+
+                                {index > 0 && (
+                                  <span className="
+                                    px-3
+                                    py-1
+                                    rounded-full
+                                    bg-orange-600
+                                    text-white
+                                    text-xs
+                                    font-bold
+                                    uppercase
+                                    tracking-wide
+                                  ">
+                                    NEW ADDITION
+                                  </span>
+                                )}
+
+                              </div>
 
 
                               <p className="text-sm text-gray-500 mt-1">

@@ -6,61 +6,101 @@ type FoodCardProps = {
   description: string;
   price: number;
 };
+
 function FoodCard({
   id,
   name,
   description,
   price,
 }: FoodCardProps) {
-  const { items, addItem, decreaseItem } = useCartStore();
 
-  const cartItem = items.find((item) => item.id === id);
+  const {
+    items,
+    addItem,
+    decreaseItem,
+  } =
+    useCartStore();
 
-  const quantity = cartItem?.quantity ?? 0;
+
+  const cartItem =
+    items.find(
+      (item) =>
+        item.id === id
+    );
+
+
+  const quantity =
+    cartItem?.quantity ?? 0;
+
 
   return (
-    <div className="bg-zinc-900 rounded-3xl overflow-hidden shadow-xl hover:shadow-red-500/20 hover:-translate-y-1 transition-all duration-300">
 
-      {/* Image Placeholder */}
-      <div className="h-44 bg-gradient-to-br from-red-700 via-red-600 to-orange-500 flex items-center justify-center">
+    <div className="bg-zinc-900 rounded-xl overflow-hidden shadow-lg hover:shadow-red-500/20 transition-all duration-200 flex flex-col">
 
-        <span className="text-6xl">
+      {/* ================================= */}
+      {/* IMAGE */}
+      {/* ================================= */}
+
+      <div className="h-20 sm:h-24 bg-gradient-to-br from-red-700 via-red-600 to-orange-500 flex items-center justify-center">
+
+        <span className="text-3xl sm:text-4xl">
           🍽️
         </span>
 
       </div>
 
-      {/* Content */}
-      <div className="p-5">
 
-        <div className="flex justify-between items-center">
+      {/* ================================= */}
+      {/* CONTENT */}
+      {/* ================================= */}
 
-          <span className="text-green-400 font-semibold">
+      <div className="p-2.5 sm:p-3 flex flex-col flex-1">
+
+        {/* TAGS */}
+
+        <div className="flex items-center justify-between gap-1">
+
+          <span className="text-green-400 font-semibold text-[9px] sm:text-[10px]">
             🟢 Pure Veg
           </span>
 
-          <span className="bg-yellow-500 text-black px-3 py-1 rounded-full text-xs font-bold">
+
+          <span className="bg-yellow-500 text-black px-1.5 py-0.5 rounded-full text-[8px] sm:text-[9px] font-bold">
             ⭐ Popular
           </span>
 
         </div>
 
-        <h2 className="text-2xl font-bold text-white mt-4">
+
+        {/* NAME */}
+
+        <h2 className="text-sm sm:text-base font-bold text-white mt-1.5 line-clamp-2 leading-tight">
           {name}
         </h2>
 
-        <p className="text-gray-400 mt-2 min-h-[48px]">
+
+        {/* DESCRIPTION */}
+
+        <p className="text-gray-400 mt-1 text-[10px] sm:text-xs line-clamp-2 leading-tight min-h-[26px]">
           {description}
         </p>
 
-        <div className="flex justify-between items-center mt-6">
 
-          <p className="text-3xl font-bold text-yellow-400">
+        {/* ================================= */}
+        {/* PRICE + CART */}
+        {/* ================================= */}
+
+        <div className="flex items-center justify-between mt-2 gap-1">
+
+          <p className="text-base sm:text-lg font-bold text-yellow-400">
             ₹{price}
           </p>
 
+
           {quantity === 0 ? (
+
             <button
+              type="button"
               onClick={() =>
                 addItem({
                   id,
@@ -68,25 +108,33 @@ function FoodCard({
                   price,
                 })
               }
-              className="bg-red-600 hover:bg-red-700 px-6 py-3 rounded-xl font-bold transition"
+              className="bg-red-600 hover:bg-red-700 active:bg-red-800 px-3 py-1.5 rounded-lg font-bold text-xs transition"
             >
               Add
             </button>
+
           ) : (
-            <div className="flex items-center gap-3">
+
+            <div className="flex items-center gap-1.5">
 
               <button
-                onClick={() => decreaseItem(id)}
-                className="bg-red-600 hover:bg-red-700 w-10 h-10 rounded-full text-xl"
+                type="button"
+                onClick={() =>
+                  decreaseItem(id)
+                }
+                className="bg-red-600 hover:bg-red-700 active:bg-red-800 w-7 h-7 rounded-full text-base font-bold"
               >
                 −
               </button>
 
-              <span className="text-xl font-bold w-8 text-center">
+
+              <span className="text-sm font-bold w-5 text-center">
                 {quantity}
               </span>
 
+
               <button
+                type="button"
                 onClick={() =>
                   addItem({
                     id,
@@ -94,12 +142,13 @@ function FoodCard({
                     price,
                   })
                 }
-                className="bg-green-600 hover:bg-green-700 w-10 h-10 rounded-full text-xl"
+                className="bg-green-600 hover:bg-green-700 active:bg-green-800 w-7 h-7 rounded-full text-base font-bold"
               >
                 +
               </button>
 
             </div>
+
           )}
 
         </div>
@@ -107,7 +156,9 @@ function FoodCard({
       </div>
 
     </div>
+
   );
 }
+
 
 export default FoodCard;

@@ -36,7 +36,6 @@ import {
 } from "../../store/tableStore";
 
 
-
 function MenuPage() {
 
   const navigate =
@@ -47,7 +46,6 @@ function MenuPage() {
     searchParams,
   ] =
     useSearchParams();
-
 
 
   // =========================================
@@ -68,7 +66,6 @@ function MenuPage() {
     );
 
 
-
   // =========================================
   // CUSTOMER AUTH STATE
   // =========================================
@@ -85,7 +82,6 @@ function MenuPage() {
     setCustomerAuthError,
   ] =
     useState("");
-
 
 
   // =========================================
@@ -122,7 +118,6 @@ function MenuPage() {
     useState("All");
 
 
-
   // =========================================
   // ACTIVE ORDER STATE
   // =========================================
@@ -136,17 +131,8 @@ function MenuPage() {
     );
 
 
-
   // =========================================
   // CUSTOMER AUTHENTICATION
-  // =========================================
-  //
-  // Customer uses customerAuth.
-  //
-  // Staff/Kitchen/Admin use auth.
-  //
-  // Never sign the staff account out here.
-  //
   // =========================================
 
   useEffect(() => {
@@ -233,7 +219,6 @@ function MenuPage() {
   }, []);
 
 
-
   // =========================================
   // READ TABLE NUMBER FROM URL
   // =========================================
@@ -280,7 +265,6 @@ function MenuPage() {
   ]);
 
 
-
   // =========================================
   // SUBSCRIBE TO MENU
   // =========================================
@@ -309,28 +293,8 @@ function MenuPage() {
   }, []);
 
 
-
   // =========================================
   // ACTIVE ORDER TRACKING
-  // =========================================
-  //
-  // IMPORTANT:
-  //
-  // The current order remains visible on the
-  // Menu page even after it becomes Completed.
-  //
-  // The order is removed from the Menu page
-  // ONLY when the Firestore document no longer
-  // exists.
-  //
-  // This means:
-  //
-  // Pending       -> KEEP
-  // Preparing     -> KEEP
-  // Ready         -> KEEP
-  // Completed     -> KEEP
-  // Completed+Paid-> KEEP
-  //
   // =========================================
 
   useEffect(() => {
@@ -351,6 +315,7 @@ function MenuPage() {
       setActiveOrderId(
         null
       );
+
 
       return;
 
@@ -379,6 +344,7 @@ function MenuPage() {
         null
       );
 
+
       return;
 
     }
@@ -405,11 +371,6 @@ function MenuPage() {
 
           // -----------------------------------
           // Order no longer exists
-          // -----------------------------------
-          //
-          // ONLY in this situation do we remove
-          // the current order reference.
-          //
           // -----------------------------------
 
           if (
@@ -448,11 +409,6 @@ function MenuPage() {
           // -----------------------------------
           // ORDER STILL EXISTS
           // -----------------------------------
-          //
-          // Keep the button visible regardless
-          // of order status or payment status.
-          //
-          // -----------------------------------
 
           setActiveOrderId(
             storedOrderId
@@ -468,8 +424,6 @@ function MenuPage() {
     table,
     customerAuthReady,
   ]);
-
-
 
 
   // =========================================
@@ -511,8 +465,6 @@ function MenuPage() {
       search,
       selectedCategory,
     ]);
-
-
 
 
   // =========================================
@@ -563,7 +515,6 @@ function MenuPage() {
   }
 
 
-
   // =========================================
   // WAIT FOR CUSTOMER AUTH
   // =========================================
@@ -601,7 +552,6 @@ function MenuPage() {
   }
 
 
-
   // =========================================
   // LOADING MENU
   // =========================================
@@ -637,7 +587,6 @@ function MenuPage() {
     );
 
   }
-
 
 
   // =========================================
@@ -681,7 +630,6 @@ function MenuPage() {
             </div>
 
 
-
             {/* ================================= */}
             {/* CURRENT ORDER */}
             {/* ================================= */}
@@ -711,7 +659,6 @@ function MenuPage() {
       </div>
 
 
-
       {/* =================================== */}
       {/* MAIN CONTENT */}
       {/* =================================== */}
@@ -735,7 +682,6 @@ function MenuPage() {
         </div>
 
 
-
         {/* CATEGORIES */}
 
         <div className="mt-6">
@@ -752,10 +698,9 @@ function MenuPage() {
         </div>
 
 
-
         {/* MENU ITEMS */}
 
-        <div className="mt-8 grid gap-5 pb-32">
+        <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 pb-32">
 
           {filteredItems.length >
           0 ? (
@@ -786,7 +731,7 @@ function MenuPage() {
 
           ) : (
 
-            <div className="text-center py-16">
+            <div className="col-span-2 text-center py-16">
 
               <h2 className="text-2xl font-bold text-gray-400">
                 😔 No dishes found
@@ -804,7 +749,6 @@ function MenuPage() {
         </div>
 
       </div>
-
 
 
       {/* =================================== */}

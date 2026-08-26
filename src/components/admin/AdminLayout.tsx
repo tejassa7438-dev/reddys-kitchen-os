@@ -9,6 +9,7 @@ import {
   CreditCard,
   BarChart3,
   Table2,
+  ShoppingCart,
 } from "lucide-react";
 
 interface Props {
@@ -41,6 +42,11 @@ const navItems = [
     name: "Billing",
     path: "/admin/billing",
     icon: CreditCard,
+  },
+  {
+    name: "POS",
+    path: "/admin/pos",
+    icon: ShoppingCart,
   },
   {
     name: "Sales Reports",
