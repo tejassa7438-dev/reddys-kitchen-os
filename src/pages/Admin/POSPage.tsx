@@ -696,7 +696,7 @@ function POSPage() {
 
 
   // =========================================
-  // ADD ITEM TO EXISTING ORDER
+  // ADD ITEM TO EXISTING ORDER / POS BILL
   // =========================================
 
   async function addItemToExistingOrder() {
@@ -708,22 +708,12 @@ function POSPage() {
       return;
     }
 
-
-    if (!currentGroup || currentGroup.orders.length === 0) {
-      toast.error(
-        "This table has no active customer order."
-      );
-      return;
-    }
-
-
     if (!addItem) {
       toast.error(
         "Select an item first."
       );
       return;
     }
-
 
     if (addItemQuantity < 1) {
       toast.error(
@@ -732,19 +722,14 @@ function POSPage() {
       return;
     }
 
-
-    // Find the CURRENT RUNNING order.
+    // Find the CURRENT RUNNING order, if one exists.
     //
-    // Do not simply use the last array item because the
-    // table can contain historical orders as well as the
-    // current running order.
-    //
-    // Priority:
-    // 1. Not cleared
-    // 2. Not paid
-    // 3. Newest createdAt
+    // If there is no active QR/customer order, the table may
+    // still contain POS draft items. In that case, add the
+    // selected item directly to the POS bill instead of
+    // blocking the user.
     const activeOrders =
-      currentGroup.orders
+      currentGroup?.orders
         .filter(
           (order) =>
             order.paymentStatus !== "Paid" &&
@@ -762,20 +747,68 @@ function POSPage() {
             new Date(
               a.createdAt
             ).getTime()
-        );
-
+        ) ?? [];
 
     const targetOrder =
       activeOrders[0];
 
-
+    // ---------------------------------------
+    // NO ACTIVE CUSTOMER ORDER
+    // ---------------------------------------
+    //
+    // This is the important case for a table that
+    // currently contains only POS items. Add the
+    // item to the POS draft instead of requiring
+    // an existing QR order.
     if (!targetOrder) {
-      toast.error(
-        "There is no current running order for this table."
+
+      setDraftItems(
+        (current) => {
+
+          const existing =
+            current.find(
+              (entry) =>
+                String(entry.id) ===
+                String(addItem.id)
+            );
+
+          if (existing) {
+            return current.map(
+              (entry) =>
+                String(entry.id) ===
+                String(addItem.id)
+                  ? {
+                      ...entry,
+                      quantity:
+                        entry.quantity +
+                        addItemQuantity,
+                    }
+                  : entry
+            );
+          }
+
+          return [
+            ...current,
+            {
+              id: String(addItem.id),
+              name: addItem.name,
+              price: addItem.price,
+              quantity: addItemQuantity,
+            },
+          ];
+        }
       );
+
+      toast.success(
+        `${addItem.name} × ${addItemQuantity} added to Table ${selectedTable}.`
+      );
+
+      setAddItem(null);
+      setAddItemQuantity(1);
+      setAddItemMode(false);
+
       return;
     }
-
 
     if (targetOrder.paymentStatus === "Paid") {
       toast.error(
@@ -784,42 +817,30 @@ function POSPage() {
       return;
     }
 
-
     setAddingItem(true);
-
 
     try {
 
       const newOrderItem: OrderItem = {
-
         id: String(
           addItem.id
         ),
-
         name: addItem.name,
-
         price: addItem.price,
-
         quantity: addItemQuantity,
-
       };
-
 
       await orderService.addItemsToOrder(
         targetOrder.id,
         [newOrderItem]
       );
 
-
       toast.success(
         `${addItem.name} × ${addItemQuantity} added to Table ${selectedTable}.`
       );
 
-
       setAddItem(null);
-
       setAddItemQuantity(1);
-
       setAddItemMode(false);
 
     } catch (error) {
@@ -829,12 +850,10 @@ function POSPage() {
         error
       );
 
-
       const message =
         error instanceof Error
           ? error.message
           : "Unable to add item.";
-
 
       if (message === "ORDER_ALREADY_PAID") {
 
@@ -2059,19 +2078,22 @@ function POSPage() {
               </div>
 
 
-              {/* ADD ITEM TO EXISTING ORDER */}
+              {/* ADD ITEM TO BILL */}
 
-              {currentGroup &&
-                currentGroup.orders.length > 0 && (
+              {selectedTable && (
 
                 <button
                   type="button"
                   disabled={
                     processing ||
                     addingItem ||
-                    currentGroup.orders.every(
-                      (order) =>
-                        order.paymentStatus === "Paid"
+                    Boolean(
+                      currentGroup &&
+                      currentGroup.orders.length > 0 &&
+                      currentGroup.orders.every(
+                        (order) =>
+                          order.paymentStatus === "Paid"
+                      )
                     )
                   }
                   onClick={() => {
@@ -2094,7 +2116,7 @@ function POSPage() {
                   "
                 >
 
-                  ➕ Add Item to Existing Order
+                  ➕ Add Item
 
                 </button>
 
@@ -2104,8 +2126,7 @@ function POSPage() {
               {/* ADD ITEM PANEL */}
 
               {addItemMode &&
-                currentGroup &&
-                currentGroup.orders.length > 0 && (
+                selectedTable && (
 
                 <div className="
                   mt-4
@@ -2125,7 +2146,10 @@ function POSPage() {
                       </div>
 
                       <div className="text-xs text-gray-400 mt-1">
-                        This creates a new kitchen batch on the existing order.
+                        {currentGroup &&
+                        currentGroup.orders.length > 0
+                          ? "This creates a new kitchen batch on the existing order."
+                          : "Add another item directly to this POS bill."}
                       </div>
 
                     </div>
