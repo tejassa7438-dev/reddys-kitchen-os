@@ -27,7 +27,17 @@ type IminPrintInstanceType = {
   setTextTypeface?: (typeface: number) => void;
   setTextStyle?: (style: number) => void;
   setTextLineSpacing?: (spacing: number) => void;
+
   printText?: (text: string, type?: number) => void;
+
+  printColumnsText?: (
+    text: string[],
+    columnWidths: number[],
+    alignments: number[],
+    width: number,
+    sizes: number[]
+  ) => void;
+
   printAndLineFeed?: () => void;
   printAndFeedPaper?: (value: number) => void;
 };
@@ -48,9 +58,7 @@ function KitchenPage() {
   const notificationAudioRef = useRef<HTMLAudioElement | null>(null);
   const previousOrdersRef = useRef<Order[] | null>(null);
 
-  // =========================================
   // ORDER SOUND
-  // =========================================
 
   const playOrderSound = () => {
     if (!notificationAudioRef.current) {
@@ -63,7 +71,6 @@ function KitchenPage() {
     }
 
     const audio = notificationAudioRef.current;
-
     audio.currentTime = 0;
 
     audio.play().catch((error) => {
@@ -83,16 +90,13 @@ function KitchenPage() {
     notificationAudioRef.current.currentTime = 0;
   };
 
-  // =========================================
   // FIRESTORE ORDER SUBSCRIPTION
-  // =========================================
 
   useEffect(() => {
     const unsubscribe = orderService.subscribeToOrders(
       (items) => {
         const previousOrders = previousOrdersRef.current;
 
-        // INITIAL SNAPSHOT
         if (previousOrders === null) {
           previousOrdersRef.current = items;
           setOrders(items);
@@ -100,11 +104,9 @@ function KitchenPage() {
           return;
         }
 
-        // NEW ORDER
         const newOrderDetected =
           items.length > previousOrders.length;
 
-        // NEW BATCH
         const newBatchDetected = items.some((newOrder) => {
           const oldOrder = previousOrders.find(
             (oldOrder) => oldOrder.id === newOrder.id
@@ -120,7 +122,6 @@ function KitchenPage() {
           return newBatchCount > oldBatchCount;
         });
 
-        // PENDING WORK
         const hasPendingWork = items.some((order) => {
           if (order.batches && order.batches.length > 0) {
             return order.batches.some(
@@ -131,12 +132,10 @@ function KitchenPage() {
           return order.status === "Pending";
         });
 
-        // PLAY SOUND
         if (newOrderDetected || newBatchDetected) {
           playOrderSound();
         }
 
-        // STOP SOUND
         if (!hasPendingWork) {
           stopOrderSound();
         }
@@ -153,9 +152,7 @@ function KitchenPage() {
     };
   }, []);
 
-  // =========================================
   // DASHBOARD STATISTICS
-  // =========================================
 
   const pending = orders.filter(
     (order) => order.status === "Pending"
@@ -169,9 +166,7 @@ function KitchenPage() {
     (order) => order.status === "Ready"
   ).length;
 
-  // =========================================
   // PRINT KOT
-  // =========================================
 
   const handlePrintKOT = async (
     order: Order,
@@ -221,12 +216,13 @@ function KitchenPage() {
       };
 
       // HEADER
+
       printText("REDDY'S KITCHEN", 1, 30, true);
       printText("KITCHEN ORDER TICKET", 1, 22, true);
-
       printText("--------------------------------", 0, 20);
 
       // ORDER DETAILS
+
       printText(`TABLE: ${order.table}`, 0, 26, true);
 
       printText(
@@ -252,6 +248,7 @@ function KitchenPage() {
       printText("--------------------------------", 0, 20);
 
       // ITEMS
+
       printText("ITEMS", 0, 22, true);
       printText("--------------------------------", 0, 20);
 
@@ -273,6 +270,7 @@ function KitchenPage() {
       printText("--------------------------------", 0, 20);
 
       // SPECIAL INSTRUCTIONS
+
       if (order.instructions?.trim()) {
         printText("SPECIAL INSTRUCTIONS", 0, 21, true);
 
@@ -286,6 +284,7 @@ function KitchenPage() {
       }
 
       // FOOTER
+
       printText("END OF KOT", 1, 22, true);
 
       printer.printAndFeedPaper?.(100);
@@ -300,9 +299,7 @@ function KitchenPage() {
     }
   };
 
-  // =========================================
   // UPDATE BATCH STATUS
-  // =========================================
 
   const handleBatchStatusChange = async (
     orderId: string,
@@ -325,9 +322,7 @@ function KitchenPage() {
     }
   };
 
-  // =========================================
   // LEGACY ORDER STATUS
-  // =========================================
 
   const handleLegacyStatusChange = async (
     orderId: string,
@@ -348,9 +343,7 @@ function KitchenPage() {
     }
   };
 
-  // =========================================
   // LOADING
-  // =========================================
 
   if (loading) {
     return (
@@ -362,9 +355,7 @@ function KitchenPage() {
     );
   }
 
-  // =========================================
   // KITCHEN DASHBOARD
-  // =========================================
 
   return (
     <div className="min-h-screen bg-black text-white p-6">
