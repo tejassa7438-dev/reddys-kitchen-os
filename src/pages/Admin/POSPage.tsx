@@ -57,6 +57,7 @@ type TableGroup = {
 };
 
 
+
 type IminPrintInstanceType = {
   setPageFormat?: (style: number) => void;
   setTextWidth?: (width: number) => void;
@@ -65,7 +66,9 @@ type IminPrintInstanceType = {
   setTextTypeface?: (typeface: number) => void;
   setTextStyle?: (style: number) => void;
   setTextLineSpacing?: (spacing: number) => void;
+
   printText?: (text: string, type?: number) => void;
+
   printColumnsText?: (
     text: string[],
     columnWidths: number[],
@@ -73,9 +76,24 @@ type IminPrintInstanceType = {
     width: number,
     sizes: number[]
   ) => void;
+
   printAndLineFeed?: () => void;
   printAndFeedPaper?: (value: number) => void;
 };
+
+declare global {
+  interface Window {
+    IminPrintInstance?: IminPrintInstanceType;
+
+    IminPrinter?: new (
+      address?: string
+    ) => IminPrintInstanceType;
+
+    IminPrintReady?: Promise<
+      IminPrintInstanceType | null
+    >;
+  }
+}
 
 
 declare global {
