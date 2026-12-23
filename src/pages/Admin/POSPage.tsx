@@ -95,15 +95,6 @@ declare global {
   }
 }
 
-
-declare global {
-  interface Window {
-    IminPrintInstance?: IminPrintInstanceType;
-    IminPrinter?: IminPrintInstanceType;
-  }
-}
-
-
 // =========================================
 // MERGE ITEMS
 // =========================================
