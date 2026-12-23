@@ -1259,145 +1259,90 @@ function POSPage() {
   // PRINT BILL — iMin BUILT-IN PRINTER
   // =========================================
 
-  function printBill() {
+   
+async function printBill() {
+  if (!selectedTable || billItems.length === 0) {
+    toast.error("There is no bill to print.");
+    return;
+  }
 
-    if (
-      !selectedTable ||
-      billItems.length === 0
-    ) {
-      toast.error(
-        "There is no bill to print."
-      );
-      return;
-    }
-
-
+  try {
+    // Wait for the printer connection instead of checking too early.
     const printer =
       window.IminPrintInstance ??
-      window.IminPrinter;
-
+      (window.IminPrintReady
+        ? await window.IminPrintReady
+        : null);
 
     if (
       !printer ||
-      typeof printer.printText !==
-        "function"
+      typeof printer.printText !== "function"
     ) {
-
       toast.error(
-        "iMin printer is not available on this device."
+        "iMin printer is not available. Check the printer connection and reload the POS page."
       );
 
-      console.error(
-        "iMin JS printer bridge not found."
-      );
-
+      console.error("iMin printer is not ready.");
       return;
     }
 
+    // M2 Max: 58mm printer, 384 printable dots.
+    printer.setPageFormat?.(1);
+    printer.setTextWidth?.(384);
+    printer.setTextLineSpacing?.(1);
+    printer.setTextTypeface?.(0);
 
-    try {
+    const printText = (
+      text: string,
+      alignment = 0,
+      size = 20,
+      bold = false
+    ) => {
+      printer.setAlignment?.(alignment);
+      printer.setTextSize?.(size);
+      printer.setTextStyle?.(bold ? 1 : 0);
+      printer.printText?.(`${text}\n`, 0);
+    };
 
-      // M2 Max is a 58mm printer.
-      // iMin documents 384 dots as the effective
-      // printable width for 58mm paper.
-      printer.setPageFormat?.(1);
-      printer.setTextWidth?.(384);
-      printer.setTextLineSpacing?.(1);
-      printer.setTextTypeface?.(0);
+    printText("REDDY'S KITCHEN", 1, 30, true);
+    printText(`TABLE ${selectedTable}`, 1, 24, true);
+    printText("POS BILL", 1, 22, false);
+    printText(new Date().toLocaleString(), 1, 18, false);
+    printText("--------------------------------", 0, 20, false);
 
+    const columnWidths = [20, 5, 7];
+    const columnAlignments = [0, 1, 2];
+    const columnSizes = [20, 20, 20];
 
-      const printText = (
-        text: string,
-        alignment = 0,
-        size = 20,
-        bold = false
-      ) => {
-
-        printer.setAlignment?.(
-          alignment
-        );
-
-        printer.setTextSize?.(
-          size
-        );
-
-        printer.setTextStyle?.(
-          bold ? 1 : 0
-        );
-
-        printer.printText?.(
-          `${text}\n`,
-          0
-        );
-
-      };
-
-
-      printText(
-        "REDDY'S KITCHEN",
-        1,
-        30,
-        true
+    if (typeof printer.printColumnsText === "function") {
+      printer.printColumnsText(
+        ["ITEM", "QTY", "AMOUNT"],
+        columnWidths,
+        columnAlignments,
+        384,
+        columnSizes
       );
 
-      printText(
-        `TABLE ${selectedTable}`,
-        1,
-        24,
-        true
-      );
+      printer.printAndLineFeed?.();
 
-      printText(
-        "POS BILL",
-        1,
-        22,
-        false
-      );
+      for (const item of billItems) {
+        const amount =
+          Number(item.price) * item.quantity;
 
-      printText(
-        new Date().toLocaleString(),
-        1,
-        18,
-        false
-      );
+        const name = String(item.name)
+          .replace(/\s+/g, " ")
+          .trim();
 
-      printText(
-        "--------------------------------",
-        0,
-        20,
-        false
-      );
-
-
-      const columnWidths = [
-        20,
-        5,
-        7,
-      ];
-
-      const columnAlignments = [
-        0,
-        1,
-        2,
-      ];
-
-      const columnSizes = [
-        20,
-        20,
-        20,
-      ];
-
-
-      if (
-        typeof printer.printColumnsText ===
-        "function"
-      ) {
+        const safeName =
+          name.length > 20
+            ? `${name.slice(0, 19)}…`
+            : name;
 
         printer.printColumnsText(
           [
-            "ITEM",
-            "QTY",
-            "AMOUNT",
+            safeName,
+            String(item.quantity),
+            `₹${amount.toFixed(2)}`
           ],
           columnWidths,
           columnAlignments,
@@ -1406,198 +1351,66 @@ function POSPage() {
         );
 
         printer.printAndLineFeed?.();
-
-
-        for (
-          const item of billItems
-        ) {
-
-          const amount =
-            Number(item.price) *
-            item.quantity;
-
-          const name =
-            String(
-              item.name
-            )
-              .replace(
-                /\s+/g,
-                " "
-              )
-              .trim();
-
-
-          // Keep the item column inside the
-          // 20-character thermal column.
-          const safeName =
-            name.length > 20
-              ? `${name.slice(0, 19)}…`
-              : name;
-
-
-          printer.printColumnsText(
-            [
-              safeName,
-              String(
-                item.quantity
-              ),
-              `₹${amount.toFixed(2)}`,
-            ],
-            columnWidths,
-            columnAlignments,
-            384,
-            columnSizes
-          );
-
-          printer.printAndLineFeed?.();
-
-        }
-
-      } else {
-
-        // Compatibility fallback for an older
-        // iMin JS bridge without printColumnsText.
-        for (
-          const item of billItems
-        ) {
-
-          const amount =
-            Number(item.price) *
-            item.quantity;
-
-          const name =
-            String(
-              item.name
-            )
-              .replace(
-                /\s+/g,
-                " "
-              )
-              .trim()
-              .slice(
-                0,
-                20
-              );
-
-          printText(
-            name,
-            0,
-            20,
-            false
-          );
-
-          printText(
-            `Qty: ${item.quantity}    ₹${amount.toFixed(2)}`,
-            0,
-            20,
-            false
-          );
-
-        }
-
       }
+    } else {
+      // Compatibility fallback for older printer bridges.
+      for (const item of billItems) {
+        const amount =
+          Number(item.price) * item.quantity;
 
+        const name = String(item.name)
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 20);
 
-      printText(
-        "--------------------------------",
-        0,
-        20,
-        false
-      );
-
-
-      if (
-        typeof printer.printColumnsText ===
-        "function"
-      ) {
-
-        printer.printColumnsText(
-          [
-            "TOTAL",
-            "",
-            `₹${billTotal.toFixed(2)}`,
-          ],
-          [
-            20,
-            5,
-            7,
-          ],
-          [
-            0,
-            1,
-            2,
-          ],
-          384,
-          [
-            24,
-            24,
-            24,
-          ]
-        );
-
-        printer.printAndLineFeed?.();
-
-      } else {
+        printText(name, 0, 20, false);
 
         printText(
-          `TOTAL: ₹${billTotal.toFixed(2)}`,
-          2,
-          26,
-          true
+          `Qty: ${item.quantity}    ₹${amount.toFixed(2)}`,
+          0,
+          20,
+          false
         );
-
       }
-
-
-      printText(
-        "--------------------------------",
-        0,
-        20,
-        false
-      );
-
-      printText(
-        "Thank you!",
-        1,
-        22,
-        true
-      );
-
-      printText(
-        "Visit again.",
-        1,
-        20,
-        false
-      );
-
-
-      // Feed a small amount of paper at the end.
-      printer.printAndFeedPaper?.(
-        24
-      );
-
-
-      toast.success(
-        "Bill sent to iMin printer."
-      );
-
-
-    } catch (
-      error
-    ) {
-
-      console.error(
-        "iMin print error:",
-        error
-      );
-
-      toast.error(
-        "Unable to print the bill on the iMin printer."
-      );
-
     }
 
+    printText("--------------------------------", 0, 20, false);
+
+    if (typeof printer.printColumnsText === "function") {
+      printer.printColumnsText(
+        ["TOTAL", "", `₹${billTotal.toFixed(2)}`],
+        [20, 5, 7],
+        [0, 1, 2],
+        384,
+        [24, 24, 24]
+      );
+
+      printer.printAndLineFeed?.();
+    } else {
+      printText(
+        `TOTAL: ₹${billTotal.toFixed(2)}`,
+        2,
+        26,
+        true
+      );
+    }
+
+    printText("--------------------------------", 0, 20, false);
+    printText("Thank you!", 1, 22, true);
+    printText("Visit again.", 1, 20, false);
+
+    printer.printAndFeedPaper?.(24);
+
+    toast.success("Bill sent to iMin printer.");
+  } catch (error) {
+    console.error("iMin print error:", error);
+
+    toast.error(
+      "Unable to print the bill on the iMin printer."
+    );
   }
+}
+
 
 
   // =========================================
