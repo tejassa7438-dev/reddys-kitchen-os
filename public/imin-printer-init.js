@@ -13,8 +13,7 @@
 
   const printer = new window.IminPrinter("127.0.0.1");
 
-  // Adapt the POS page's argument order to the
-  // official iMin SDK's argument order.
+  // Adapt the POS page argument order to the official SDK.
   const originalPrintColumnsText =
     printer.printColumnsText.bind(printer);
 
