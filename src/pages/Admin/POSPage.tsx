@@ -1390,7 +1390,7 @@ async function printBill() {
     printText("Thank you!", 1, 22, true);
     printText("Visit again.", 1, 20, false);
 
-    printer.printAndFeedPaper?.(24);
+    printer.printAndFeedPaper?.(100);
 
     toast.success("Bill sent to iMin printer.");
   } catch (error) {
