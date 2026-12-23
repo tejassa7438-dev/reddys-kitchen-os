@@ -2,44 +2,42 @@
 (function () {
   "use strict";
 
-  if (window.IminPrintInstance) {
+  if (window.IminPrintReady) {
     return;
   }
 
-  if (typeof window.IminPrinter !== "function") {
-    console.error("iMin SDK was not loaded.");
-    return;
-  }
+  window.IminPrintReady = (async function () {
+    try {
+      if (typeof window.IminPrinter !== "function") {
+        throw new Error("iMin SDK was not loaded.");
+      }
 
-  const printer = new window.IminPrinter("127.0.0.1");
+      const printer = new window.IminPrinter("127.0.0.1");
 
-  // Adapt the POS page argument order to the official SDK.
-  const originalPrintColumnsText =
-    printer.printColumnsText.bind(printer);
+      const originalPrintColumnsText =
+        printer.printColumnsText.bind(printer);
 
-  printer.printColumnsText = function (
-    texts,
-    widths,
-    alignments,
-    width,
-    sizes
-  ) {
-    return originalPrintColumnsText(
-      texts,
-      widths,
-      alignments,
-      sizes,
-      width
-    );
-  };
-
-  printer.connect()
-    .then(function (connected) {
-      if (!connected) {
-        console.error(
-          "Could not connect to the iMin printer. Check the device and reload the POS page."
+      // Adapt the POS page argument order to the official SDK.
+      printer.printColumnsText = function (
+        texts,
+        widths,
+        alignments,
+        width,
+        sizes
+      ) {
+        return originalPrintColumnsText(
+          texts,
+          widths,
+          alignments,
+          sizes,
+          width
         );
-        return;
+      };
+
+      const connected = await printer.connect();
+
+      if (!connected) {
+        throw new Error("Could not connect to the iMin printer.");
       }
 
       printer.initPrinter("SPI");
@@ -47,8 +45,11 @@
       window.IminPrintInstance = printer;
 
       console.info("iMin printer connected successfully.");
-    })
-    .catch(function (error) {
-      console.error("iMin printer connection failed:", error);
-    });
+
+      return printer;
+    } catch (error) {
+      console.error("iMin printer initialization failed:", error);
+      return null;
+    }
+  })();
 })();
