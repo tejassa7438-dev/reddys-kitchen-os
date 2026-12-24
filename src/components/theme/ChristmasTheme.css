@@ -1,1 +1,192 @@
 
+.christmas-theme {
+  --christmas-green: #123b2b;
+  --christmas-dark: #071d16;
+  --christmas-red: #a92f35;
+  --christmas-gold: #d6b66d;
+  --christmas-cream: #f7f0df;
+
+  position: relative;
+  isolation: isolate;
+  min-height: 100%;
+  color: var(--christmas-cream);
+}
+
+/* Festive banner */
+
+.christmas-theme__banner {
+  position: relative;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 38px;
+  padding: 9px 12px;
+
+  background: linear-gradient(
+    90deg,
+    #792329,
+    #a92f35,
+    #792329
+  );
+
+  color: #fff8e8;
+  border-bottom: 1px solid var(--christmas-gold);
+
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.christmas-theme__banner span {
+  color: var(--christmas-gold);
+}
+
+/* Snowfall */
+
+.christmas-theme__snow {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0.3;
+
+  background-image:
+    radial-gradient(2px 2px at 18px 28px, white 98%, transparent),
+    radial-gradient(1.5px 1.5px at 78px 88px, white 98%, transparent),
+    radial-gradient(2px 2px at 138px 48px, white 98%, transparent),
+    radial-gradient(1px 1px at 188px 118px, white 98%, transparent);
+
+  background-size: 220px 160px;
+  animation: christmas-snow 18s linear infinite;
+}
+
+@keyframes christmas-snow {
+  from {
+    background-position: 0 -160px;
+  }
+
+  to {
+    background-position: 0 160px;
+  }
+}
+
+/* CUSTOMER MENU */
+
+.christmas-theme--menu > .min-h-screen {
+  background:
+    radial-gradient(
+      ellipse at top,
+      rgba(28, 91, 61, 0.34),
+      transparent 52%
+    ),
+    linear-gradient(
+      180deg,
+      #071d16,
+      #090f0c 58%,
+      #080b09
+    ) !important;
+
+  color: var(--christmas-cream) !important;
+}
+
+.christmas-theme--menu .sticky.top-0 {
+  background: rgba(7, 29, 22, 0.96) !important;
+  border-color: rgba(214, 182, 109, 0.35) !important;
+  backdrop-filter: blur(14px);
+}
+
+.christmas-theme--menu h1 {
+  color: #e5c77e !important;
+  text-shadow: 0 2px 18px rgba(214, 182, 109, 0.16);
+}
+
+.christmas-theme--menu button[class*="bg-red"],
+.christmas-theme--menu a[class*="bg-red"] {
+  background-color: var(--christmas-red) !important;
+}
+
+.christmas-theme--menu button[class*="bg-green"],
+.christmas-theme--menu a[class*="bg-green"] {
+  background-color: #1d6848 !important;
+}
+
+.christmas-theme--menu [class*="bg-zinc-900"],
+.christmas-theme--menu [class*="bg-zinc-950"],
+.christmas-theme--menu [class*="bg-black"] {
+  background-color: #10271e !important;
+}
+
+.christmas-theme--menu [class*="bg-zinc-800"] {
+  background-color: #173629 !important;
+}
+
+.christmas-theme--menu [class*="border-zinc"],
+.christmas-theme--menu [class*="border-gray"] {
+  border-color: rgba(214, 182, 109, 0.25) !important;
+}
+
+/* ADMIN DASHBOARD ONLY */
+
+.christmas-theme--admin {
+  padding-bottom: 24px;
+
+  background:
+    radial-gradient(
+      ellipse at top,
+      rgba(28, 91, 61, 0.25),
+      transparent 48%
+    ),
+    linear-gradient(
+      180deg,
+      #0b2119,
+      #090f0c 70%
+    );
+}
+
+.christmas-theme--admin h1,
+.christmas-theme--admin h2,
+.christmas-theme--admin h3 {
+  color: #f4e8c8;
+}
+
+.christmas-theme--admin [class*="bg-zinc-900"],
+.christmas-theme--admin [class*="bg-zinc-950"] {
+  background-color: #10271e !important;
+}
+
+.christmas-theme--admin [class*="bg-zinc-800"] {
+  background-color: #173629 !important;
+}
+
+.christmas-theme--admin [class*="border-zinc-800"],
+.christmas-theme--admin [class*="border-zinc-700"] {
+  border-color: rgba(214, 182, 109, 0.27) !important;
+}
+
+.christmas-theme--admin a[class*="bg-red"],
+.christmas-theme--admin button[class*="bg-red"] {
+  background-color: var(--christmas-red) !important;
+}
+
+.christmas-theme--admin a[class*="bg-green"],
+.christmas-theme--admin button[class*="bg-green"] {
+  background-color: #1d6848 !important;
+}
+
+.christmas-theme--admin [class*="text-yellow-"] {
+  color: #e5c77e !important;
+}
+
+.christmas-theme--admin table thead {
+  background: #173629 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-theme__snow {
+    animation: none;
+  }
+}
