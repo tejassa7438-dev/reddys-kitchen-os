@@ -13,6 +13,7 @@ import FoodCard from "../../components/menu/FoodCard";
 import SearchBar from "../../components/menu/SearchBar";
 import CategoryTabs from "../../components/menu/CategoryTabs";
 import CartSummary from "../../components/cart/CartSummary";
+import ChristmasTheme from "../../components/theme/ChristmasTheme";
 
 import {
   menuService,
