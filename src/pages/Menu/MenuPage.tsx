@@ -1,3 +1,4 @@
+
 import {
   useEffect,
   useMemo,
@@ -13,6 +14,7 @@ import FoodCard from "../../components/menu/FoodCard";
 import SearchBar from "../../components/menu/SearchBar";
 import CategoryTabs from "../../components/menu/CategoryTabs";
 import CartSummary from "../../components/cart/CartSummary";
+
 import ChristmasTheme from "../../components/theme/ChristmasTheme";
 
 import {
@@ -39,32 +41,22 @@ import {
 
 function MenuPage() {
 
-  const navigate =
-    useNavigate();
+  const navigate = useNavigate();
 
-
-  const [
-    searchParams,
-  ] =
-    useSearchParams();
+  const [searchParams] = useSearchParams();
 
 
   // =========================================
   // TABLE MANAGEMENT
   // =========================================
 
-  const table =
-    useTableStore(
-      (state) =>
-        state.table
-    );
+  const table = useTableStore(
+    (state) => state.table
+  );
 
-
-  const setTable =
-    useTableStore(
-      (state) =>
-        state.setTable
-    );
+  const setTable = useTableStore(
+    (state) => state.setTable
+  );
 
 
   // =========================================
@@ -74,15 +66,12 @@ function MenuPage() {
   const [
     customerAuthReady,
     setCustomerAuthReady,
-  ] =
-    useState(false);
-
+  ] = useState(false);
 
   const [
     customerAuthError,
     setCustomerAuthError,
-  ] =
-    useState("");
+  ] = useState("");
 
 
   // =========================================
@@ -92,31 +81,22 @@ function MenuPage() {
   const [
     items,
     setItems,
-  ] =
-    useState<MenuItem[]>(
-      []
-    );
-
+  ] = useState<MenuItem[]>([]);
 
   const [
     loading,
     setLoading,
-  ] =
-    useState(true);
-
+  ] = useState(true);
 
   const [
     search,
     setSearch,
-  ] =
-    useState("");
-
+  ] = useState("");
 
   const [
     selectedCategory,
     setSelectedCategory,
-  ] =
-    useState("All");
+  ] = useState("All");
 
 
   // =========================================
@@ -126,10 +106,7 @@ function MenuPage() {
   const [
     activeOrderId,
     setActiveOrderId,
-  ] =
-    useState<string | null>(
-      null
-    );
+  ] = useState<string | null>(null);
 
 
   // =========================================
@@ -140,81 +117,58 @@ function MenuPage() {
 
     let cancelled = false;
 
+    const initializeCustomerAuth = async () => {
 
-    const initializeCustomerAuth =
-      async () => {
+      try {
 
-        try {
+        setCustomerAuthError("");
 
-          setCustomerAuthError("");
+        await ensureCustomerAuth();
 
+        const currentUser = customerAuth.currentUser;
 
-          await ensureCustomerAuth();
-
-
-          const currentUser =
-            customerAuth.currentUser;
-
-
-          if (
-            !currentUser ||
-            !currentUser.isAnonymous
-          ) {
-
-            throw new Error(
-              "Customer session could not be established."
-            );
-
-          }
-
-
-          if (
-            !cancelled
-          ) {
-
-            setCustomerAuthReady(
-              true
-            );
-
-          }
-
-        } catch (
-          error
+        if (
+          !currentUser ||
+          !currentUser.isAnonymous
         ) {
 
-          console.error(
-            "Customer authentication error:",
-            error
+          throw new Error(
+            "Customer session could not be established."
           );
-
-
-          if (
-            !cancelled
-          ) {
-
-            setCustomerAuthReady(
-              false
-            );
-
-
-            setCustomerAuthError(
-              "Unable to start your customer session. Please reload the menu."
-            );
-
-          }
 
         }
 
-      };
+        if (!cancelled) {
 
+          setCustomerAuthReady(true);
+
+        }
+
+      } catch (error) {
+
+        console.error(
+          "Customer authentication error:",
+          error
+        );
+
+        if (!cancelled) {
+
+          setCustomerAuthReady(false);
+
+          setCustomerAuthError(
+            "Unable to start your customer session. Please reload the menu."
+          );
+
+        }
+
+      }
+
+    };
 
     initializeCustomerAuth();
 
-
     return () => {
-
       cancelled = true;
-
     };
 
   }, []);
@@ -226,37 +180,20 @@ function MenuPage() {
 
   useEffect(() => {
 
-    const tableParam =
-      searchParams.get(
-        "table"
-      );
+    const tableParam = searchParams.get("table");
 
-
-    if (
-      !tableParam
-    ) {
-
+    if (!tableParam) {
       return;
-
     }
 
-
-    const parsedTable =
-      Number(
-        tableParam
-      );
-
+    const parsedTable = Number(tableParam);
 
     if (
-      Number.isInteger(
-        parsedTable
-      ) &&
+      Number.isInteger(parsedTable) &&
       parsedTable > 0
     ) {
 
-      setTable(
-        parsedTable
-      );
+      setTable(parsedTable);
 
     }
 
@@ -272,22 +209,14 @@ function MenuPage() {
 
   useEffect(() => {
 
-    const unsubscribe =
-      menuService.subscribe(
-        (data) => {
+    const unsubscribe = menuService.subscribe(
+      (data) => {
 
-          setItems(
-            data
-          );
+        setItems(data);
+        setLoading(false);
 
-
-          setLoading(
-            false
-          );
-
-        }
-      );
-
+      }
+    );
 
     return unsubscribe;
 
@@ -300,69 +229,40 @@ function MenuPage() {
 
   useEffect(() => {
 
-    if (
-      !customerAuthReady
-    ) {
+    if (!customerAuthReady) {
+      return;
+    }
 
+    if (!table) {
+
+      setActiveOrderId(null);
       return;
 
     }
-
-
-    if (
-      !table
-    ) {
-
-      setActiveOrderId(
-        null
-      );
-
-
-      return;
-
-    }
-
 
     const storageKey =
       `activeOrderId_table_${table}`;
 
-
     const storedOrderId =
-      localStorage.getItem(
-        storageKey
-      );
+      localStorage.getItem(storageKey);
 
 
-    // -----------------------------------------
     // No active order
-    // -----------------------------------------
 
-    if (
-      !storedOrderId
-    ) {
+    if (!storedOrderId) {
 
-      setActiveOrderId(
-        null
-      );
-
-
+      setActiveOrderId(null);
       return;
 
     }
 
 
-    // -----------------------------------------
     // Show current order immediately
-    // -----------------------------------------
 
-    setActiveOrderId(
-      storedOrderId
-    );
+    setActiveOrderId(storedOrderId);
 
 
-    // -----------------------------------------
     // Listen to Firestore order
-    // -----------------------------------------
 
     const unsubscribe =
       orderService.subscribeToOrder(
@@ -370,54 +270,33 @@ function MenuPage() {
 
         (order) => {
 
-          // -----------------------------------
           // Order no longer exists
-          // -----------------------------------
 
-          if (
-            !order
-          ) {
+          if (!order) {
 
-            localStorage.removeItem(
-              storageKey
-            );
-
+            localStorage.removeItem(storageKey);
 
             if (
-              localStorage.getItem(
-                "activeOrderId"
-              ) ===
+              localStorage.getItem("activeOrderId") ===
               storedOrderId
             ) {
 
-              localStorage.removeItem(
-                "activeOrderId"
-              );
+              localStorage.removeItem("activeOrderId");
 
             }
 
-
-            setActiveOrderId(
-              null
-            );
-
-
+            setActiveOrderId(null);
             return;
 
           }
 
 
-          // -----------------------------------
-          // ORDER STILL EXISTS
-          // -----------------------------------
+          // Order still exists
 
-          setActiveOrderId(
-            storedOrderId
-          );
+          setActiveOrderId(storedOrderId);
 
         }
       );
-
 
     return unsubscribe;
 
@@ -431,50 +310,39 @@ function MenuPage() {
   // FILTER MENU
   // =========================================
 
-  const filteredItems =
-    useMemo(() => {
+  const filteredItems = useMemo(() => {
 
-      return items.filter(
-        (item) => {
+    return items.filter((item) => {
 
-          const matchesSearch =
-            item.name
-              .toLowerCase()
-              .includes(
-                search.toLowerCase()
-              );
+      const matchesSearch =
+        item.name
+          .toLowerCase()
+          .includes(search.toLowerCase());
 
+      const matchesCategory =
+        selectedCategory === "All" ||
+        item.category === selectedCategory;
 
-          const matchesCategory =
-            selectedCategory ===
-              "All" ||
-            item.category ===
-              selectedCategory;
-
-
-          return (
-            matchesSearch &&
-            matchesCategory &&
-            item.available
-          );
-
-        }
+      return (
+        matchesSearch &&
+        matchesCategory &&
+        item.available
       );
 
-    }, [
-      items,
-      search,
-      selectedCategory,
-    ]);
+    });
+
+  }, [
+    items,
+    search,
+    selectedCategory,
+  ]);
 
 
   // =========================================
   // CUSTOMER AUTH ERROR
   // =========================================
 
-  if (
-    customerAuthError
-  ) {
+  if (customerAuthError) {
 
     return (
 
@@ -486,22 +354,17 @@ function MenuPage() {
             🍽️
           </div>
 
-
           <h1 className="text-2xl font-bold text-red-500">
             Customer Session Error
           </h1>
-
 
           <p className="text-gray-400 mt-3">
             {customerAuthError}
           </p>
 
-
           <button
             type="button"
-            onClick={() =>
-              window.location.reload()
-            }
+            onClick={() => window.location.reload()}
             className="mt-6 bg-red-600 hover:bg-red-700 px-6 py-3 rounded-xl font-bold transition"
           >
             Reload Menu
@@ -520,9 +383,7 @@ function MenuPage() {
   // WAIT FOR CUSTOMER AUTH
   // =========================================
 
-  if (
-    !customerAuthReady
-  ) {
+  if (!customerAuthReady) {
 
     return (
 
@@ -534,11 +395,9 @@ function MenuPage() {
             🍽️
           </div>
 
-
           <h1 className="text-3xl font-bold text-red-600">
             Preparing Your Menu...
           </h1>
-
 
           <p className="text-gray-400 mt-3">
             Starting your customer session...
@@ -557,9 +416,7 @@ function MenuPage() {
   // LOADING MENU
   // =========================================
 
-  if (
-    loading
-  ) {
+  if (loading) {
 
     return (
 
@@ -571,11 +428,9 @@ function MenuPage() {
             🍽
           </div>
 
-
           <h1 className="text-3xl font-bold text-red-600">
             Loading Menu...
           </h1>
-
 
           <p className="text-gray-400 mt-3">
             Please wait...
@@ -596,60 +451,126 @@ function MenuPage() {
 
   return (
 
-    <div className="min-h-screen bg-black text-white">
+    <ChristmasTheme variant="menu">
+
+      <div className="min-h-screen bg-black text-white">
 
 
-      {/* =================================== */}
-      {/* HEADER */}
-      {/* =================================== */}
+        {/* =================================== */}
+        {/* HEADER */}
+        {/* =================================== */}
 
-      <div className="sticky top-0 z-20 bg-black border-b border-zinc-800">
+        <div className="sticky top-0 z-20 bg-black border-b border-zinc-800">
 
-        <div className="max-w-6xl mx-auto px-5 py-6">
+          <div className="max-w-6xl mx-auto px-5 py-6">
 
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-
-
-            {/* RESTAURANT NAME */}
-
-            <div>
-
-              <h1 className="text-4xl font-extrabold text-red-600">
-                🍽 REDDY'S KITCHEN
-              </h1>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 
 
-              <p className="text-gray-400 mt-2">
-                Fresh • Hygienic • Delicious
-              </p>
+              {/* RESTAURANT NAME */}
+
+              <div>
+
+                <h1 className="text-4xl font-extrabold text-red-600">
+                  🍽 REDDY'S KITCHEN
+                </h1>
+
+                <p className="text-gray-400 mt-2">
+                  Fresh • Hygienic • Delicious
+                </p>
+
+                <p className="text-sm text-gray-500 mt-1">
+                  Table {table}
+                </p>
+
+              </div>
 
 
-              <p className="text-sm text-gray-500 mt-1">
-                Table {table}
-              </p>
+              {/* CURRENT ORDER */}
+
+              {activeOrderId && (
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigate(`/track/${activeOrderId}`);
+                  }}
+                  className="bg-green-600 hover:bg-green-700 px-5 py-3 rounded-xl font-bold transition whitespace-nowrap"
+                >
+                  🛒 View Current Order
+                </button>
+
+              )}
 
             </div>
 
+          </div>
 
-            {/* ================================= */}
-            {/* CURRENT ORDER */}
-            {/* ================================= */}
+        </div>
 
-            {activeOrderId && (
 
-              <button
-                type="button"
-                onClick={() => {
+        {/* =================================== */}
+        {/* MAIN CONTENT */}
+        {/* =================================== */}
 
-                  navigate(
-                    `/track/${activeOrderId}`
-                  );
+        <div className="max-w-6xl mx-auto px-5 py-6">
 
-                }}
-                className="bg-green-600 hover:bg-green-700 px-5 py-3 rounded-xl font-bold transition whitespace-nowrap"
-              >
-                🛒 View Current Order
-              </button>
+
+          {/* SEARCH */}
+
+          <div className="mt-8">
+
+            <SearchBar
+              value={search}
+              onChange={setSearch}
+            />
+
+          </div>
+
+
+          {/* CATEGORIES */}
+
+          <div className="mt-6">
+
+            <CategoryTabs
+              selected={selectedCategory}
+              onSelect={setSelectedCategory}
+            />
+
+          </div>
+
+
+          {/* MENU ITEMS */}
+
+          <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 pb-32">
+
+            {filteredItems.length > 0 ? (
+
+              filteredItems.map((item) => (
+
+                <FoodCard
+                  key={item.id}
+                  id={item.id}
+                  name={item.name}
+                  description={item.description}
+                  price={item.price}
+                />
+
+              ))
+
+            ) : (
+
+              <div className="col-span-2 text-center py-16">
+
+                <h2 className="text-2xl font-bold text-gray-400">
+                  😔 No dishes found
+                </h2>
+
+                <p className="mt-3 text-gray-500">
+                  Try another search or category.
+                </p>
+
+              </div>
 
             )}
 
@@ -657,108 +578,16 @@ function MenuPage() {
 
         </div>
 
-      </div>
 
+        {/* =================================== */}
+        {/* FLOATING CART */}
+        {/* =================================== */}
 
-      {/* =================================== */}
-      {/* MAIN CONTENT */}
-      {/* =================================== */}
-
-      <div className="max-w-6xl mx-auto px-5 py-6">
-
-
-        {/* SEARCH */}
-
-        <div className="mt-8">
-
-          <SearchBar
-            value={
-              search
-            }
-            onChange={
-              setSearch
-            }
-          />
-
-        </div>
-
-
-        {/* CATEGORIES */}
-
-        <div className="mt-6">
-
-          <CategoryTabs
-            selected={
-              selectedCategory
-            }
-            onSelect={
-              setSelectedCategory
-            }
-          />
-
-        </div>
-
-
-        {/* MENU ITEMS */}
-
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 pb-32">
-
-          {filteredItems.length >
-          0 ? (
-
-            filteredItems.map(
-              (item) => (
-
-                <FoodCard
-                  key={
-                    item.id
-                  }
-                  id={
-                    item.id
-                  }
-                  name={
-                    item.name
-                  }
-                  description={
-                    item.description
-                  }
-                  price={
-                    item.price
-                  }
-                />
-
-              )
-            )
-
-          ) : (
-
-            <div className="col-span-2 text-center py-16">
-
-              <h2 className="text-2xl font-bold text-gray-400">
-                😔 No dishes found
-              </h2>
-
-
-              <p className="mt-3 text-gray-500">
-                Try another search or category.
-              </p>
-
-            </div>
-
-          )}
-
-        </div>
+        <CartSummary />
 
       </div>
 
-
-      {/* =================================== */}
-      {/* FLOATING CART */}
-      {/* =================================== */}
-
-      <CartSummary />
-
-    </div>
+    </ChristmasTheme>
 
   );
 
