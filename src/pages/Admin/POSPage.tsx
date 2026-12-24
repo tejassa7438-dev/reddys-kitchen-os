@@ -38,6 +38,7 @@ import type {
   OrderItem,
   PaymentMethod,
 } from "../../types/order";
+import ChristmasTheme from "../../components/theme/ChristmasTheme";
 
 
 const TOTAL_TABLES = 12;
@@ -1424,7 +1425,7 @@ async function printBill() {
   // =========================================
 
   return (
-
+    <ChristmasTheme variant="admin">
     <AdminLayout
       title="POS Billing"
     >
@@ -2625,6 +2626,7 @@ async function printBill() {
       </div>
 
     </AdminLayout>
+    </ChristmasTheme>
 
   );
 
