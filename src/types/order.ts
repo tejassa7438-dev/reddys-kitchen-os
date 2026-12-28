@@ -30,19 +30,14 @@ export interface OrderBatch {
   items: OrderItem[];
   status: OrderStatus;
   createdAt: string;
+  preparingAt?: string;
   source?: "POS" | "Takeaway" | "Customer";
 }
 
 export interface Order {
   id: string;
-
-  // Existing dine-in orders use table numbers.
-  // Takeaway orders use table 0.
   table: number;
-
   tableSessionId: string;
-
-  // Optional to keep older orders compatible.
   orderType?: OrderType;
 
   customerUid: string;
@@ -56,6 +51,8 @@ export interface Order {
   total: number;
 
   status: OrderStatus;
+  preparingAt?: string;
+
   paymentStatus: PaymentStatus;
   paymentMethod: PaymentMethod;
   paidAt: string | null;
