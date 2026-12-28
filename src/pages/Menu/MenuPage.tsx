@@ -166,14 +166,16 @@ function MenuPage() {
     return unsubscribe;
   }, [table, customerAuthReady]);
 
-  // Keep unavailable items visible, with their availability status.
+  // Search all categories when a search term is entered.
   const filteredItems = useMemo(() => {
+    const searchTerm = search.trim().toLowerCase();
+
     return items.filter((item) => {
-      const matchesSearch = item.name
-        .toLowerCase()
-        .includes(search.toLowerCase());
+      const matchesSearch =
+        item.name.toLowerCase().includes(searchTerm);
 
       const matchesCategory =
+        searchTerm.length > 0 ||
         selectedCategory === "All" ||
         item.category === selectedCategory;
 
@@ -230,15 +232,18 @@ function MenuPage() {
   return (
     <ChristmasTheme variant="menu">
       <div className="min-h-screen bg-black text-white">
-        <div className="sticky top-0 z-20 bg-black border-b border-zinc-800">
-          <div className="max-w-6xl mx-auto px-5 py-6">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+
+        {/* Sticky header and search bar */}
+        <div className="sticky top-0 z-30 bg-black border-b border-zinc-800 shadow-lg">
+          <div className="max-w-6xl mx-auto px-5 py-4">
+
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
-                <h1 className="text-4xl font-extrabold text-red-600">
+                <h1 className="text-3xl sm:text-4xl font-extrabold text-red-600">
                   🍽 REDDY'S KITCHEN
                 </h1>
 
-                <p className="text-gray-400 mt-2">
+                <p className="text-gray-400 mt-1">
                   Fresh • Hygienic • Delicious
                 </p>
 
@@ -257,24 +262,29 @@ function MenuPage() {
                 </button>
               )}
             </div>
+
+            {/* Search stays visible while scrolling */}
+            <div className="mt-4">
+              <SearchBar
+                value={search}
+                onChange={setSearch}
+              />
+            </div>
+
           </div>
         </div>
 
-        <div className="max-w-6xl mx-auto px-5 py-6">
-          <div className="mt-8">
-            <SearchBar
-              value={search}
-              onChange={setSearch}
-            />
-          </div>
+        <div className="max-w-6xl mx-auto px-5 py-5">
 
-          <div className="mt-6">
+          {/* Category selection */}
+          <div className="mt-2">
             <CategoryTabs
               selected={selectedCategory}
               onSelect={setSelectedCategory}
             />
           </div>
 
+          {/* Menu items */}
           <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 pb-32">
             {filteredItems.length > 0 ? (
               filteredItems.map((item) => (
@@ -302,6 +312,7 @@ function MenuPage() {
               </div>
             )}
           </div>
+
         </div>
 
         <CartSummary />
