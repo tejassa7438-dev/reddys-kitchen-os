@@ -130,6 +130,56 @@ service cloud.firestore {
       allow delete: if staff();
     }
 
+    // CUSTOMER FEEDBACK
+    match /feedback/{orderId} {
+
+      allow create: if customer()
+        && request.resource.data.keys().hasAll([
+          "id",
+          "orderId",
+          "customerUid",
+          "customerName",
+          "rating",
+          "comment",
+          "createdAt",
+          "status"
+        ])
+        && request.resource.data.keys().hasOnly([
+          "id",
+          "orderId",
+          "customerUid",
+          "customerName",
+          "rating",
+          "comment",
+          "createdAt",
+          "status"
+        ])
+        && request.resource.data.id == orderId
+        && request.resource.data.orderId == orderId
+        && request.resource.data.customerUid == request.auth.uid
+        && request.resource.data.customerName is string
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() <= 1000
+        && request.resource.data.createdAt is string
+        && request.resource.data.status == "New"
+        && exists(
+          /databases/$(database)/documents/orders/$(orderId)
+        )
+        && get(
+          /databases/$(database)/documents/orders/$(orderId)
+        ).data.customerUid == request.auth.uid
+        && get(
+          /databases/$(database)/documents/orders/$(orderId)
+        ).data.status == "Completed";
+
+      allow read: if staff();
+      allow update: if staff();
+      allow delete: if staff();
+    }
+
     // SUPPLIER MANAGEMENT
     match /suppliers/{supplierId} {
       allow read, create, update, delete: if staff();
