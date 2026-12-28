@@ -72,6 +72,14 @@ function getBatchTimestamp(
     : Date.now();
 }
 
+function getOrderTimestamp(order: Order): number {
+  const timestamp = new Date(order.createdAt).getTime();
+
+  return Number.isFinite(timestamp)
+    ? timestamp
+    : Date.now();
+}
+
 function getBatchAgeMinutes(
   batch: OrderBatch,
   order: Order,
@@ -101,6 +109,18 @@ function formatElapsed(minutes: number): string {
     : `${hours}h`;
 }
 
+function formatElapsedClock(seconds: number): string {
+  const safeSeconds = Math.max(0, Math.floor(seconds));
+
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const remainingSeconds = safeSeconds % 60;
+
+  return [hours, minutes, remainingSeconds]
+    .map((value) => String(value).padStart(2, "0"))
+    .join(":");
+}
+
 function KitchenPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -114,12 +134,12 @@ function KitchenPage() {
   const previousOrdersRef =
     useRef<Order[] | null>(null);
 
-  // LIVE WAITING TIMER
+  // LIVE TIMER - UPDATES EVERY SECOND
 
   useEffect(() => {
     const timer = window.setInterval(() => {
       setNow(Date.now());
-    }, 30000);
+    }, 1000);
 
     return () => window.clearInterval(timer);
   }, []);
@@ -310,6 +330,7 @@ function KitchenPage() {
       );
 
       printText(`BATCH: ${batchNumber}`, 0, 20, true);
+
       printText(
         new Date(batch.createdAt).toLocaleString(),
         0,
@@ -551,6 +572,20 @@ function KitchenPage() {
           {orders.map((order) => {
             const batches = getOrderBatches(order);
 
+            const orderElapsedSeconds = Math.floor(
+              Math.max(
+                0,
+                now - getOrderTimestamp(order)
+              ) / 1000
+            );
+
+            const isOrderDelayed = batches.some(
+              (batch) =>
+                batch.status === "Pending" &&
+                getBatchAgeMinutes(batch, order, now) >=
+                  DELAY_WARNING_MINUTES
+            );
+
             const getStatusStyle = (
               status: OrderStatus
             ) => {
@@ -569,7 +604,11 @@ function KitchenPage() {
             return (
               <div
                 key={order.id}
-                className="bg-[#35101a] rounded-2xl p-4 sm:p-6 border border-[#713044] shadow-xl shadow-black/20"
+                className={
+                  isOrderDelayed
+                    ? "rounded-2xl p-4 sm:p-6 shadow-xl shadow-black/20 transition-colors duration-500 bg-red-950/50 border-2 border-red-500 animate-pulse"
+                    : "rounded-2xl p-4 sm:p-6 shadow-xl shadow-black/20 transition-colors duration-500 bg-[#35101a] border border-[#713044]"
+                }
               >
 
                 {/* ORDER HEADER */}
@@ -589,8 +628,32 @@ function KitchenPage() {
                     </p>
 
                     <p className="text-sm text-[#a98b94] mt-2">
-                      {new Date(order.createdAt).toLocaleString()}
+                      Placed: {new Date(order.createdAt).toLocaleString()}
                     </p>
+
+                    {/* ORDER TIMER */}
+
+                    <div
+                      className={
+                        isOrderDelayed
+                          ? "mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-2 border bg-red-500/20 border-red-400/70 text-red-200"
+                          : "mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-2 border bg-[#250910] border-[#713044] text-[#e7bd68]"
+                      }
+                    >
+                      <span className="text-xs font-bold uppercase tracking-wide">
+                        Time since order
+                      </span>
+
+                      <span className="font-mono text-lg font-black tabular-nums">
+                        {formatElapsedClock(orderElapsedSeconds)}
+                      </span>
+                    </div>
+
+                    {isOrderDelayed && (
+                      <p className="mt-2 text-sm font-black uppercase tracking-wider text-red-300 animate-pulse">
+                        ⚠ DELAYED ORDER — ACTION REQUIRED
+                      </p>
+                    )}
                   </div>
 
                   <span
@@ -647,7 +710,7 @@ function KitchenPage() {
                               )}
 
                               {isDelayed && (
-                                <span className="px-3 py-1 rounded-full bg-red-500/15 border border-red-500/50 text-red-300 text-xs font-black uppercase">
+                                <span className="px-3 py-1 rounded-full bg-red-500/15 border border-red-500/50 text-red-300 text-xs font-black uppercase animate-pulse">
                                   DELAYED
                                 </span>
                               )}
@@ -670,11 +733,13 @@ function KitchenPage() {
                         {/* BATCH TIMER */}
 
                         {batch.status !== "Completed" && (
-                          <div className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 ${
-                            isDelayed
-                              ? "bg-red-500/10 text-red-300"
-                              : "bg-[#35101a] text-[#c8aeb4]"
-                          }`}>
+                          <div
+                            className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 ${
+                              isDelayed
+                                ? "bg-red-500/10 text-red-300"
+                                : "bg-[#35101a] text-[#c8aeb4]"
+                            }`}
+                          >
                             <span className="text-sm font-semibold">
                               Elapsed since batch was added
                             </span>
