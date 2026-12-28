@@ -21,6 +21,7 @@ import ProtectedRoute from "./components/auth/ProtectedRoute";
 import KitchenPage from "./pages/Kitchen/KitchenPage";
 
 // ADMIN
+import AdminLayout from "./components/admin/AdminLayout";
 import AdminDashboard from "./pages/Admin/AdminDashboard";
 import MenuManagement from "./pages/Admin/MenuManagement";
 import OrdersManagement from "./pages/Admin/OrdersManagement";
@@ -35,9 +36,7 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-
         {/* CUSTOMER */}
-
         <Route path="/" element={<WelcomePage />} />
         <Route path="/menu" element={<MenuPage />} />
         <Route path="/cart" element={<CartPage />} />
@@ -46,11 +45,9 @@ function App() {
         <Route path="/track/:orderId" element={<TrackOrderPage />} />
 
         {/* STAFF LOGIN */}
-
         <Route path="/staff-login" element={<StaffLoginPage />} />
 
         {/* KITCHEN */}
-
         <Route
           path="/kitchen"
           element={
@@ -61,7 +58,6 @@ function App() {
         />
 
         {/* ADMIN DASHBOARD */}
-
         <Route
           path="/admin"
           element={
@@ -72,7 +68,6 @@ function App() {
         />
 
         {/* MENU MANAGEMENT */}
-
         <Route
           path="/admin/menu"
           element={
@@ -83,7 +78,6 @@ function App() {
         />
 
         {/* ORDERS */}
-
         <Route
           path="/admin/orders"
           element={
@@ -94,7 +88,6 @@ function App() {
         />
 
         {/* POS */}
-
         <Route
           path="/admin/pos"
           element={
@@ -105,7 +98,6 @@ function App() {
         />
 
         {/* TABLE MANAGEMENT */}
-
         <Route
           path="/admin/tables"
           element={
@@ -116,7 +108,6 @@ function App() {
         />
 
         {/* BILLING */}
-
         <Route
           path="/admin/billing"
           element={
@@ -127,7 +118,6 @@ function App() {
         />
 
         {/* SALES REPORTS */}
-
         <Route
           path="/admin/reports"
           element={
@@ -138,18 +128,18 @@ function App() {
         />
 
         {/* SUPPLIER & PURCHASE MANAGEMENT */}
-
         <Route
           path="/admin/purchases"
           element={
             <ProtectedRoute>
-              <PurchaseManagement />
+              <AdminLayout title="Supplier & Purchase Management">
+                <PurchaseManagement />
+              </AdminLayout>
             </ProtectedRoute>
           }
         />
 
         {/* SETTINGS */}
-
         <Route
           path="/admin/settings"
           element={
@@ -160,7 +150,6 @@ function App() {
         />
 
         {/* 404 */}
-
         <Route
           path="*"
           element={
@@ -169,11 +158,9 @@ function App() {
                 <h1 className="text-7xl font-bold text-red-500">
                   404
                 </h1>
-
                 <p className="text-2xl mt-4">
                   Page Not Found
                 </p>
-
                 <a
                   href="/"
                   className="inline-block mt-6 bg-red-600 hover:bg-red-700 px-6 py-3 rounded-xl font-semibold transition"
@@ -184,7 +171,6 @@ function App() {
             </div>
           }
         />
-
       </Routes>
     </BrowserRouter>
   );
