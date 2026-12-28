@@ -1,5 +1,9 @@
 
 import { useEffect, useMemo, useState } from "react";
+import type {
+  DocumentData,
+  QueryDocumentSnapshot,
+} from "firebase/firestore";
 import toast from "react-hot-toast";
 
 import { supplierService } from "../../services/supplierService";
@@ -27,6 +31,8 @@ type PurchaseRow = {
   quantity: number;
   unitPrice: number;
 };
+
+const PAGE_SIZE = 20;
 
 const emptySupplierForm: SupplierForm = {
   name: "",
@@ -59,8 +65,20 @@ function PurchaseManagement() {
   const [purchases, setPurchases] = useState<Purchase[]>([]);
 
   const [loading, setLoading] = useState(true);
+  const [purchaseLoading, setPurchaseLoading] = useState(true);
+  const [purchaseError, setPurchaseError] = useState("");
   const [saving, setSaving] = useState(false);
   const [paymentSaving, setPaymentSaving] = useState<string | null>(null);
+
+  const [pageNumber, setPageNumber] = useState(1);
+  const [pageCursors, setPageCursors] = useState<
+    Array<QueryDocumentSnapshot<DocumentData> | null>
+  >([null]);
+  const [currentCursor, setCurrentCursor] =
+    useState<QueryDocumentSnapshot<DocumentData> | null>(null);
+  const [nextCursor, setNextCursor] =
+    useState<QueryDocumentSnapshot<DocumentData> | null>(null);
+  const [hasMore, setHasMore] = useState(false);
 
   const [search, setSearch] = useState("");
   const [showInactive, setShowInactive] = useState(false);
@@ -82,6 +100,34 @@ function PurchaseManagement() {
   const [paymentInputs, setPaymentInputs] =
     useState<Record<string, string>>({});
 
+  const loadPurchasePage = async (
+    cursor: QueryDocumentSnapshot<DocumentData> | null,
+    page: number
+  ) => {
+    setPurchaseLoading(true);
+    setPurchaseError("");
+
+    try {
+      const result = await purchaseService.getPage(PAGE_SIZE, cursor);
+
+      setPurchases(result.purchases);
+      setNextCursor(result.nextCursor);
+      setHasMore(result.hasMore);
+      setCurrentCursor(cursor);
+      setPageNumber(page);
+    } catch (error) {
+      console.error("Purchase history loading failed:", error);
+      setPurchaseError(
+        error instanceof Error
+          ? error.message
+          : "Could not load purchase history."
+      );
+      toast.error("Could not load purchase history.");
+    } finally {
+      setPurchaseLoading(false);
+    }
+  };
+
   useEffect(() => {
     const unsubSuppliers = supplierService.subscribe((data) => {
       setSuppliers(data);
@@ -92,14 +138,11 @@ function PurchaseManagement() {
       setInventory(data);
     });
 
-    const unsubPurchases = purchaseService.subscribe((data) => {
-      setPurchases(data);
-    });
+    void loadPurchasePage(null, 1);
 
     return () => {
       unsubSuppliers();
       unsubInventory();
-      unsubPurchases();
     };
   }, []);
 
@@ -134,7 +177,7 @@ function PurchaseManagement() {
 
   const purchaseTotal = Math.max(0, subtotal - discount);
 
-  const outstanding = purchases.reduce(
+  const pageOutstanding = purchases.reduce(
     (sum, purchase) =>
       sum + Math.max(0, purchase.total - purchase.amountPaid),
     0
@@ -293,18 +336,40 @@ function PurchaseManagement() {
       return;
     }
 
-    if (new Set(purchaseRows.map((row) => row.inventoryItemId)).size !== purchaseRows.length) {
-      toast.error("An item is selected more than once. Combine its quantity into one row.");
+    if (
+      new Set(purchaseRows.map((row) => row.inventoryItemId)).size !==
+      purchaseRows.length
+    ) {
+      toast.error(
+        "An item is selected more than once. Combine its quantity into one row."
+      );
       return;
     }
 
-    if (discount > subtotal) {
-      toast.error("Discount cannot exceed the subtotal.");
+    if (
+      purchaseRows.some(
+        (row) =>
+          !Number.isFinite(row.quantity) ||
+          row.quantity <= 0 ||
+          !Number.isFinite(row.unitPrice) ||
+          row.unitPrice < 0
+      )
+    ) {
+      toast.error("Enter valid quantities and unit prices.");
       return;
     }
 
-    if (amountPaid > purchaseTotal) {
-      toast.error("Amount paid cannot exceed the purchase total.");
+    if (!Number.isFinite(discount) || discount < 0 || discount > subtotal) {
+      toast.error("Enter a valid discount.");
+      return;
+    }
+
+    if (
+      !Number.isFinite(amountPaid) ||
+      amountPaid < 0 ||
+      amountPaid > purchaseTotal
+    ) {
+      toast.error("Enter a valid amount paid.");
       return;
     }
 
@@ -327,6 +392,9 @@ function PurchaseManagement() {
 
       toast.success(`Purchase recorded successfully. ID: ${id}`);
       resetPurchaseForm();
+
+      setPageCursors([null]);
+      await loadPurchasePage(null, 1);
     } catch (error) {
       console.error("Purchase creation failed:", error);
       toast.error(
@@ -366,6 +434,8 @@ function PurchaseManagement() {
       }));
 
       toast.success("Supplier payment recorded.");
+
+      await loadPurchasePage(currentCursor, pageNumber);
     } catch (error) {
       console.error("Supplier payment failed:", error);
       toast.error(
@@ -376,6 +446,25 @@ function PurchaseManagement() {
     } finally {
       setPaymentSaving(null);
     }
+  };
+
+  const goToNextPage = async () => {
+    if (!nextCursor || !hasMore || purchaseLoading) return;
+
+    const cursor = nextCursor;
+
+    setPageCursors((current) => [...current, cursor]);
+    await loadPurchasePage(cursor, pageNumber + 1);
+  };
+
+  const goToPreviousPage = async () => {
+    if (pageNumber <= 1 || purchaseLoading) return;
+
+    const previousCursors = pageCursors.slice(0, -1);
+    const previousCursor = previousCursors[previousCursors.length - 1] ?? null;
+
+    setPageCursors(previousCursors);
+    await loadPurchasePage(previousCursor, pageNumber - 1);
   };
 
   const panel =
@@ -405,8 +494,6 @@ function PurchaseManagement() {
 
   return (
     <div className="min-h-screen bg-[#250910] text-[#fff3e5] p-4 md:p-8">
-      {/* PAGE HEADER */}
-
       <div className="mb-8">
         <p className="text-xs font-bold tracking-[0.2em] uppercase text-[#e7bd68] mb-2">
           Restaurant Control
@@ -437,14 +524,16 @@ function PurchaseManagement() {
         </div>
 
         <div className={panel}>
-          <p className="text-sm text-[#c8aeb4]">Recorded Purchases</p>
+          <p className="text-sm text-[#c8aeb4]">Purchases on This Page</p>
           <p className="text-3xl font-black mt-2">{purchases.length}</p>
         </div>
 
         <div className={panel}>
-          <p className="text-sm text-[#c8aeb4]">Supplier Outstanding</p>
+          <p className="text-sm text-[#c8aeb4]">
+            Outstanding on This Page
+          </p>
           <p className="text-2xl font-black text-[#e7bd68] mt-2">
-            {formatCurrency(outstanding)}
+            {formatCurrency(pageOutstanding)}
           </p>
         </div>
       </div>
@@ -698,20 +787,59 @@ function PurchaseManagement() {
       {/* PURCHASE HISTORY */}
 
       <section className={`${panel} mb-8`}>
-        <div className="mb-6">
-          <p className="text-xs uppercase tracking-widest text-[#e7bd68] font-bold mb-2">
-            Purchase Records
-          </p>
-          <h2 className="text-2xl font-bold">Purchase History</h2>
+        <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
+          <div>
+            <p className="text-xs uppercase tracking-widest text-[#e7bd68] font-bold mb-2">
+              Purchase Records
+            </p>
+            <h2 className="text-2xl font-bold">Purchase History</h2>
+            <p className="text-sm text-[#c8aeb4] mt-1">
+              Showing up to {PAGE_SIZE} records per page.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setPageCursors([null]);
+              void loadPurchasePage(null, 1);
+            }}
+            disabled={purchaseLoading}
+            className="px-4 py-2 rounded-lg border border-[#713044] bg-[#250910] hover:bg-[#451421] font-semibold disabled:opacity-50"
+          >
+            Refresh History
+          </button>
         </div>
 
-        {purchases.length === 0 ? (
+        {purchaseLoading ? (
+          <div className="text-center py-10">
+            <p className="text-[#e7bd68] font-semibold">
+              Loading purchase records...
+            </p>
+          </div>
+        ) : purchaseError ? (
+          <div className="text-center py-10 bg-[#451421] border border-red-500/40 rounded-xl">
+            <p className="font-semibold text-red-300">
+              Could not load purchase history.
+            </p>
+            <p className="text-sm text-[#c8aeb4] mt-2">{purchaseError}</p>
+            <button
+              type="button"
+              onClick={() => void loadPurchasePage(currentCursor, pageNumber)}
+              className={`${primaryButton} mt-4`}
+            >
+              Retry
+            </button>
+          </div>
+        ) : purchases.length === 0 ? (
           <div className="text-center py-10 bg-[#451421] border border-[#713044] rounded-xl">
             <div className="text-4xl mb-3">🧾</div>
-            <p className="font-semibold">No purchases recorded yet.</p>
-            <p className="text-sm text-[#c8aeb4] mt-2">
-              Your recorded supplier purchases will appear here.
-            </p>
+            <p className="font-semibold">No purchases recorded on this page.</p>
+            {pageNumber === 1 && (
+              <p className="text-sm text-[#c8aeb4] mt-2">
+                Your recorded supplier purchases will appear here.
+              </p>
+            )}
           </div>
         ) : (
           <div className="space-y-4">
@@ -747,12 +875,8 @@ function PurchaseManagement() {
                       </div>
 
                       <div className="text-sm text-[#c8aeb4] mt-2 space-y-1">
-                        <p>
-                          Invoice: {purchase.invoiceNumber || "Not provided"}
-                        </p>
-                        <p>
-                          Date: {purchase.purchaseDate}
-                        </p>
+                        <p>Invoice: {purchase.invoiceNumber || "Not provided"}</p>
+                        <p>Date: {purchase.purchaseDate}</p>
                       </div>
                     </div>
 
@@ -857,6 +981,35 @@ function PurchaseManagement() {
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {!purchaseLoading && !purchaseError && (
+          <div className="flex flex-wrap items-center justify-between gap-4 mt-6 pt-5 border-t border-[#713044]">
+            <p className="text-sm text-[#c8aeb4]">
+              Page {pageNumber} · {purchases.length} record
+              {purchases.length === 1 ? "" : "s"}
+            </p>
+
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={goToPreviousPage}
+                disabled={pageNumber <= 1 || purchaseLoading}
+                className="px-5 py-3 rounded-xl border border-[#713044] bg-[#250910] hover:bg-[#451421] font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                ← Previous
+              </button>
+
+              <button
+                type="button"
+                onClick={goToNextPage}
+                disabled={!hasMore || !nextCursor || purchaseLoading}
+                className="px-5 py-3 rounded-xl bg-[#650d1c] hover:bg-red-800 border border-[#713044] font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Next →
+              </button>
+            </div>
           </div>
         )}
       </section>
