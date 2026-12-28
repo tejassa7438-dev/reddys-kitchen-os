@@ -3,8 +3,13 @@ import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 
 import { supplierService } from "../../services/supplierService";
+import { inventoryService } from "../../services/inventoryService";
+import { purchaseService } from "../../services/purchaseService";
+
 import type {
   Supplier,
+  InventoryItem,
+  Purchase,
 } from "../../types/purchase";
 
 type SupplierForm = {
@@ -17,7 +22,13 @@ type SupplierForm = {
   active: boolean;
 };
 
-const emptyForm: SupplierForm = {
+type PurchaseRow = {
+  inventoryItemId: string;
+  quantity: number;
+  unitPrice: number;
+};
+
+const emptySupplierForm: SupplierForm = {
   name: "",
   contactPerson: "",
   phone: "",
@@ -27,26 +38,80 @@ const emptyForm: SupplierForm = {
   active: true,
 };
 
+const today = () => {
+  const date = new Date();
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60000)
+    .toISOString()
+    .slice(0, 10);
+};
+
+const formatCurrency = (value: number) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  }).format(value);
+
 function PurchaseManagement() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const [purchases, setPurchases] = useState<Purchase[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [paymentSaving, setPaymentSaving] = useState<string | null>(null);
+
   const [search, setSearch] = useState("");
   const [showInactive, setShowInactive] = useState(false);
   const [editingSupplier, setEditingSupplier] =
     useState<Supplier | null>(null);
-  const [form, setForm] = useState<SupplierForm>({
-    ...emptyForm,
-  });
+
+  const [supplierForm, setSupplierForm] =
+    useState<SupplierForm>({ ...emptySupplierForm });
+
+  const [supplierId, setSupplierId] = useState("");
+  const [invoiceNumber, setInvoiceNumber] = useState("");
+  const [purchaseDate, setPurchaseDate] = useState(today());
+  const [purchaseNotes, setPurchaseNotes] = useState("");
+  const [purchaseRows, setPurchaseRows] = useState<PurchaseRow[]>([
+    { inventoryItemId: "", quantity: 1, unitPrice: 0 },
+  ]);
+  const [discount, setDiscount] = useState(0);
+  const [amountPaid, setAmountPaid] = useState(0);
+  const [paymentInputs, setPaymentInputs] =
+    useState<Record<string, string>>({});
 
   useEffect(() => {
-    const unsubscribe = supplierService.subscribe((data) => {
+    const unsubSuppliers = supplierService.subscribe((data) => {
       setSuppliers(data);
       setLoading(false);
     });
 
-    return () => unsubscribe();
+    const unsubInventory = inventoryService.subscribe((data) => {
+      setInventory(data);
+    });
+
+    const unsubPurchases = purchaseService.subscribe((data) => {
+      setPurchases(data);
+    });
+
+    return () => {
+      unsubSuppliers();
+      unsubInventory();
+      unsubPurchases();
+    };
   }, []);
+
+  const activeSuppliers = useMemo(
+    () => suppliers.filter((supplier) => supplier.active),
+    [suppliers]
+  );
+
+  const activeInventory = useMemo(
+    () => inventory.filter((item) => item.active),
+    [inventory]
+  );
 
   const filteredSuppliers = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -58,26 +123,32 @@ function PurchaseManagement() {
         supplier.phone.toLowerCase().includes(term) ||
         supplier.contactPerson.toLowerCase().includes(term);
 
-      const matchesStatus =
-        showInactive || supplier.active;
-
-      return matchesSearch && matchesStatus;
+      return matchesSearch && (showInactive || supplier.active);
     });
   }, [suppliers, search, showInactive]);
 
-  const activeCount = suppliers.filter(
-    (supplier) => supplier.active
-  ).length;
+  const subtotal = purchaseRows.reduce(
+    (sum, row) => sum + row.quantity * row.unitPrice,
+    0
+  );
 
-  const resetForm = () => {
+  const purchaseTotal = Math.max(0, subtotal - discount);
+
+  const outstanding = purchases.reduce(
+    (sum, purchase) =>
+      sum + Math.max(0, purchase.total - purchase.amountPaid),
+    0
+  );
+
+  const resetSupplierForm = () => {
     setEditingSupplier(null);
-    setForm({ ...emptyForm });
+    setSupplierForm({ ...emptySupplierForm });
   };
 
-  const startEditing = (supplier: Supplier) => {
+  const startEditingSupplier = (supplier: Supplier) => {
     setEditingSupplier(supplier);
 
-    setForm({
+    setSupplierForm({
       name: supplier.name,
       contactPerson: supplier.contactPerson,
       phone: supplier.phone,
@@ -87,21 +158,18 @@ function PurchaseManagement() {
       active: supplier.active,
     });
 
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const saveSupplier = async () => {
     if (saving) return;
 
-    if (!form.name.trim()) {
+    if (!supplierForm.name.trim()) {
       toast.error("Enter supplier name.");
       return;
     }
 
-    if (!form.phone.trim()) {
+    if (!supplierForm.phone.trim()) {
       toast.error("Enter supplier phone number.");
       return;
     }
@@ -109,14 +177,14 @@ function PurchaseManagement() {
     setSaving(true);
 
     try {
-      const cleanForm: SupplierForm = {
-        name: form.name.trim(),
-        contactPerson: form.contactPerson.trim(),
-        phone: form.phone.trim(),
-        email: form.email.trim(),
-        address: form.address.trim(),
-        notes: form.notes.trim(),
-        active: form.active,
+      const cleanForm = {
+        name: supplierForm.name.trim(),
+        contactPerson: supplierForm.contactPerson.trim(),
+        phone: supplierForm.phone.trim(),
+        email: supplierForm.email.trim(),
+        address: supplierForm.address.trim(),
+        notes: supplierForm.notes.trim(),
+        active: supplierForm.active,
       };
 
       if (editingSupplier) {
@@ -124,18 +192,15 @@ function PurchaseManagement() {
           editingSupplier.id,
           cleanForm
         );
-
         toast.success("Supplier updated successfully.");
       } else {
         await supplierService.addSupplier(cleanForm);
-
         toast.success("Supplier added successfully.");
       }
 
-      resetForm();
+      resetSupplierForm();
     } catch (error) {
       console.error("Supplier save failed:", error);
-
       toast.error(
         error instanceof Error
           ? error.message
@@ -146,9 +211,7 @@ function PurchaseManagement() {
     }
   };
 
-  const toggleSupplierStatus = async (
-    supplier: Supplier
-  ) => {
+  const toggleSupplierStatus = async (supplier: Supplier) => {
     try {
       await supplierService.setSupplierActive(
         supplier.id,
@@ -156,13 +219,162 @@ function PurchaseManagement() {
       );
 
       toast.success(
-        supplier.active
-          ? "Supplier deactivated."
-          : "Supplier activated."
+        supplier.active ? "Supplier deactivated." : "Supplier activated."
       );
     } catch (error) {
       console.error("Supplier status update failed:", error);
       toast.error("Could not update supplier status.");
+    }
+  };
+
+  const resetPurchaseForm = () => {
+    setSupplierId("");
+    setInvoiceNumber("");
+    setPurchaseDate(today());
+    setPurchaseNotes("");
+    setPurchaseRows([
+      { inventoryItemId: "", quantity: 1, unitPrice: 0 },
+    ]);
+    setDiscount(0);
+    setAmountPaid(0);
+  };
+
+  const addPurchaseRow = () => {
+    setPurchaseRows((rows) => [
+      ...rows,
+      { inventoryItemId: "", quantity: 1, unitPrice: 0 },
+    ]);
+  };
+
+  const updatePurchaseRow = (
+    index: number,
+    updates: Partial<PurchaseRow>
+  ) => {
+    setPurchaseRows((rows) =>
+      rows.map((row, rowIndex) =>
+        rowIndex === index ? { ...row, ...updates } : row
+      )
+    );
+  };
+
+  const selectInventoryItem = (index: number, itemId: string) => {
+    const item = activeInventory.find((entry) => entry.id === itemId);
+
+    updatePurchaseRow(index, {
+      inventoryItemId: itemId,
+      unitPrice: item?.purchasePrice ?? 0,
+    });
+  };
+
+  const removePurchaseRow = (index: number) => {
+    setPurchaseRows((rows) => rows.filter((_, i) => i !== index));
+  };
+
+  const savePurchase = async () => {
+    if (saving) return;
+
+    if (!supplierId) {
+      toast.error("Select a supplier.");
+      return;
+    }
+
+    if (!purchaseDate) {
+      toast.error("Select the purchase date.");
+      return;
+    }
+
+    if (purchaseRows.length === 0) {
+      toast.error("Add at least one purchase item.");
+      return;
+    }
+
+    if (purchaseRows.some((row) => !row.inventoryItemId)) {
+      toast.error("Select an inventory item in every row.");
+      return;
+    }
+
+    if (new Set(purchaseRows.map((row) => row.inventoryItemId)).size !== purchaseRows.length) {
+      toast.error("An item is selected more than once. Combine its quantity into one row.");
+      return;
+    }
+
+    if (discount > subtotal) {
+      toast.error("Discount cannot exceed the subtotal.");
+      return;
+    }
+
+    if (amountPaid > purchaseTotal) {
+      toast.error("Amount paid cannot exceed the purchase total.");
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const id = await purchaseService.createPurchase({
+        supplierId,
+        invoiceNumber: invoiceNumber.trim(),
+        purchaseDate,
+        notes: purchaseNotes.trim(),
+        discount,
+        amountPaid,
+        items: purchaseRows.map((row) => ({
+          inventoryItemId: row.inventoryItemId,
+          quantity: row.quantity,
+          unitPrice: row.unitPrice,
+        })),
+      });
+
+      toast.success(`Purchase recorded successfully. ID: ${id}`);
+      resetPurchaseForm();
+    } catch (error) {
+      console.error("Purchase creation failed:", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not record purchase."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const recordSupplierPayment = async (purchase: Purchase) => {
+    if (paymentSaving) return;
+
+    const payment = Number(paymentInputs[purchase.id] || 0);
+    const balance = purchase.total - purchase.amountPaid;
+
+    if (!Number.isFinite(payment) || payment <= 0) {
+      toast.error("Enter a valid payment amount.");
+      return;
+    }
+
+    if (payment > balance) {
+      toast.error("Payment cannot exceed the outstanding balance.");
+      return;
+    }
+
+    setPaymentSaving(purchase.id);
+
+    try {
+      await purchaseService.recordPayment(purchase.id, payment);
+
+      setPaymentInputs((current) => ({
+        ...current,
+        [purchase.id]: "",
+      }));
+
+      toast.success("Supplier payment recorded.");
+    } catch (error) {
+      console.error("Supplier payment failed:", error);
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not record payment."
+      );
+    } finally {
+      setPaymentSaving(null);
     }
   };
 
@@ -184,7 +396,7 @@ function PurchaseManagement() {
         <div className="text-center">
           <div className="text-4xl mb-4">📦</div>
           <p className="text-lg font-semibold text-[#e7bd68]">
-            Loading suppliers...
+            Loading purchase management...
           </p>
         </div>
       </div>
@@ -193,200 +405,558 @@ function PurchaseManagement() {
 
   return (
     <div className="min-h-screen bg-[#250910] text-[#fff3e5] p-4 md:p-8">
+      {/* PAGE HEADER */}
 
-      {/* HEADER */}
+      <div className="mb-8">
+        <p className="text-xs font-bold tracking-[0.2em] uppercase text-[#e7bd68] mb-2">
+          Restaurant Control
+        </p>
 
-      <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
-        <div>
-          <p className="text-xs font-bold tracking-[0.2em] uppercase text-[#e7bd68] mb-2">
-            Restaurant Control
-          </p>
+        <h1 className="text-3xl md:text-4xl font-black">
+          Supplier & Purchase Management
+        </h1>
 
-          <h1 className="text-3xl md:text-4xl font-black">
-            Supplier & Purchase Management
-          </h1>
-
-          <p className="text-[#c8aeb4] mt-2">
-            Manage suppliers, inventory and restaurant purchases.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={resetForm}
-          className={primaryButton}
-        >
-          + New Supplier
-        </button>
+        <p className="text-[#c8aeb4] mt-2">
+          Manage suppliers, record purchases and track supplier payments.
+        </p>
       </div>
 
       {/* SUMMARY */}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <div className={panel}>
-          <p className="text-sm text-[#c8aeb4]">
-            Total Suppliers
-          </p>
-
-          <p className="text-3xl font-black text-[#fff3e5] mt-2">
-            {suppliers.length}
-          </p>
+          <p className="text-sm text-[#c8aeb4]">Total Suppliers</p>
+          <p className="text-3xl font-black mt-2">{suppliers.length}</p>
         </div>
 
         <div className={panel}>
-          <p className="text-sm text-[#c8aeb4]">
-            Active Suppliers
-          </p>
-
+          <p className="text-sm text-[#c8aeb4]">Active Suppliers</p>
           <p className="text-3xl font-black text-green-400 mt-2">
-            {activeCount}
+            {activeSuppliers.length}
           </p>
         </div>
 
         <div className={panel}>
-          <p className="text-sm text-[#c8aeb4]">
-            Inactive Suppliers
-          </p>
+          <p className="text-sm text-[#c8aeb4]">Recorded Purchases</p>
+          <p className="text-3xl font-black mt-2">{purchases.length}</p>
+        </div>
 
-          <p className="text-3xl font-black text-red-300 mt-2">
-            {suppliers.length - activeCount}
+        <div className={panel}>
+          <p className="text-sm text-[#c8aeb4]">Supplier Outstanding</p>
+          <p className="text-2xl font-black text-[#e7bd68] mt-2">
+            {formatCurrency(outstanding)}
           </p>
         </div>
       </div>
 
-      {/* SUPPLIER FORM */}
+      {/* PURCHASE ENTRY */}
 
       <section className={`${panel} mb-8`}>
-        <div className="flex items-center justify-between gap-3 mb-6">
-          <div>
-            <div className="text-xs uppercase tracking-widest text-[#e7bd68] font-bold mb-2">
-              Supplier Details
+        <div className="mb-6">
+          <p className="text-xs uppercase tracking-widest text-[#e7bd68] font-bold mb-2">
+            Stock Procurement
+          </p>
+          <h2 className="text-2xl font-bold">Record New Purchase</h2>
+          <p className="text-sm text-[#c8aeb4] mt-2">
+            Recording a purchase automatically increases the selected inventory stock.
+          </p>
+        </div>
+
+        {activeSuppliers.length === 0 || activeInventory.length === 0 ? (
+          <div className="rounded-xl border border-[#713044] bg-[#451421] p-5">
+            <p className="font-semibold text-[#e7bd68]">
+              Setup required before recording a purchase.
+            </p>
+            <p className="text-sm text-[#c8aeb4] mt-2">
+              Add at least one active supplier and one active inventory item first.
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
+              <div>
+                <label className={labelClass}>Supplier *</label>
+                <select
+                  value={supplierId}
+                  onChange={(e) => setSupplierId(e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="">Select supplier</option>
+                  {activeSuppliers.map((supplier) => (
+                    <option key={supplier.id} value={supplier.id}>
+                      {supplier.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className={labelClass}>Invoice Number</label>
+                <input
+                  value={invoiceNumber}
+                  onChange={(e) => setInvoiceNumber(e.target.value)}
+                  placeholder="Supplier invoice number"
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass}>Purchase Date *</label>
+                <input
+                  type="date"
+                  value={purchaseDate}
+                  onChange={(e) => setPurchaseDate(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
             </div>
 
-            <h2 className="text-2xl font-bold">
-              {editingSupplier ? "Edit Supplier" : "Add New Supplier"}
-            </h2>
+            <div className="mb-4">
+              <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
+                <h3 className="text-lg font-bold">Purchased Items</h3>
+
+                <button
+                  type="button"
+                  onClick={addPurchaseRow}
+                  className="px-4 py-2 rounded-lg bg-[#650d1c] border border-[#713044] hover:bg-red-800 font-semibold"
+                >
+                  + Add Item
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                {purchaseRows.map((row, index) => {
+                  const selectedItem = activeInventory.find(
+                    (item) => item.id === row.inventoryItemId
+                  );
+
+                  return (
+                    <div
+                      key={index}
+                      className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end bg-[#451421] border border-[#713044]/70 rounded-xl p-4"
+                    >
+                      <div className="md:col-span-5">
+                        <label className={labelClass}>Inventory Item</label>
+                        <select
+                          value={row.inventoryItemId}
+                          onChange={(e) =>
+                            selectInventoryItem(index, e.target.value)
+                          }
+                          className={inputClass}
+                        >
+                          <option value="">Select item</option>
+                          {activeInventory.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.name} ({item.currentStock} {item.unit} in stock)
+                            </option>
+                          ))}
+                        </select>
+                        {selectedItem && (
+                          <p className="text-xs text-[#c8aeb4] mt-2">
+                            Unit: {selectedItem.unit} · Current stock: {selectedItem.currentStock}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="md:col-span-2">
+                        <label className={labelClass}>Quantity</label>
+                        <input
+                          type="number"
+                          min="0.001"
+                          step="any"
+                          value={row.quantity}
+                          onChange={(e) =>
+                            updatePurchaseRow(index, {
+                              quantity: Number(e.target.value),
+                            })
+                          }
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div className="md:col-span-2">
+                        <label className={labelClass}>Unit Price (₹)</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={row.unitPrice}
+                          onChange={(e) =>
+                            updatePurchaseRow(index, {
+                              unitPrice: Number(e.target.value),
+                            })
+                          }
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div className="md:col-span-2">
+                        <label className={labelClass}>Line Total</label>
+                        <div className="p-3 rounded-xl bg-[#250910] border border-[#713044] font-bold">
+                          {formatCurrency(row.quantity * row.unitPrice)}
+                        </div>
+                      </div>
+
+                      <div className="md:col-span-1">
+                        <button
+                          type="button"
+                          onClick={() => removePurchaseRow(index)}
+                          disabled={purchaseRows.length === 1}
+                          className="w-full p-3 rounded-xl bg-red-900 hover:bg-red-800 disabled:opacity-30 font-bold"
+                          title="Remove item"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-6">
+              <div>
+                <label className={labelClass}>Purchase Notes</label>
+                <textarea
+                  rows={4}
+                  value={purchaseNotes}
+                  onChange={(e) => setPurchaseNotes(e.target.value)}
+                  placeholder="Delivery details, quality notes or other remarks..."
+                  className={`${inputClass} resize-y`}
+                />
+              </div>
+
+              <div className="bg-[#250910] border border-[#713044] rounded-xl p-5 space-y-4">
+                <div className="flex justify-between gap-4">
+                  <span className="text-[#c8aeb4]">Subtotal</span>
+                  <strong>{formatCurrency(subtotal)}</strong>
+                </div>
+
+                <div>
+                  <label className={labelClass}>Discount (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={discount}
+                    onChange={(e) => setDiscount(Number(e.target.value))}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div className="flex justify-between gap-4 border-t border-[#713044] pt-4">
+                  <span className="font-bold text-[#e7bd68]">Purchase Total</span>
+                  <strong className="text-xl text-[#e7bd68]">
+                    {formatCurrency(purchaseTotal)}
+                  </strong>
+                </div>
+
+                <div>
+                  <label className={labelClass}>Amount Paid Now (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={amountPaid}
+                    onChange={(e) => setAmountPaid(Number(e.target.value))}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div className="flex justify-between gap-4 border-t border-[#713044] pt-4">
+                  <span className="text-[#c8aeb4]">Remaining Balance</span>
+                  <strong className="text-red-300">
+                    {formatCurrency(Math.max(0, purchaseTotal - amountPaid))}
+                  </strong>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-3 mt-6">
+              <button
+                type="button"
+                onClick={savePurchase}
+                disabled={saving}
+                className={primaryButton}
+              >
+                {saving ? "Recording Purchase..." : "Save Purchase & Update Stock"}
+              </button>
+
+              <button
+                type="button"
+                onClick={resetPurchaseForm}
+                disabled={saving}
+                className="px-5 py-3 rounded-xl border border-[#713044] bg-[#250910] hover:bg-[#451421] font-semibold"
+              >
+                Clear Purchase
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* PURCHASE HISTORY */}
+
+      <section className={`${panel} mb-8`}>
+        <div className="mb-6">
+          <p className="text-xs uppercase tracking-widest text-[#e7bd68] font-bold mb-2">
+            Purchase Records
+          </p>
+          <h2 className="text-2xl font-bold">Purchase History</h2>
+        </div>
+
+        {purchases.length === 0 ? (
+          <div className="text-center py-10 bg-[#451421] border border-[#713044] rounded-xl">
+            <div className="text-4xl mb-3">🧾</div>
+            <p className="font-semibold">No purchases recorded yet.</p>
+            <p className="text-sm text-[#c8aeb4] mt-2">
+              Your recorded supplier purchases will appear here.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {purchases.map((purchase) => {
+              const balance = Math.max(
+                0,
+                purchase.total - purchase.amountPaid
+              );
+
+              return (
+                <div
+                  key={purchase.id}
+                  className="bg-[#451421] border border-[#713044]/70 rounded-xl p-4 md:p-5"
+                >
+                  <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <h3 className="text-xl font-bold">
+                          {purchase.supplierName}
+                        </h3>
+
+                        <span
+                          className={`text-xs px-3 py-1 rounded-full border ${
+                            purchase.paymentStatus === "Paid"
+                              ? "bg-green-500/10 text-green-300 border-green-500/30"
+                              : purchase.paymentStatus === "Partial"
+                                ? "bg-yellow-500/10 text-yellow-300 border-yellow-500/30"
+                                : "bg-red-500/10 text-red-300 border-red-500/30"
+                          }`}
+                        >
+                          {purchase.paymentStatus}
+                        </span>
+                      </div>
+
+                      <div className="text-sm text-[#c8aeb4] mt-2 space-y-1">
+                        <p>
+                          Invoice: {purchase.invoiceNumber || "Not provided"}
+                        </p>
+                        <p>
+                          Date: {purchase.purchaseDate}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="lg:text-right">
+                      <p className="text-xs text-[#c8aeb4]">Purchase Total</p>
+                      <p className="text-2xl font-black text-[#e7bd68]">
+                        {formatCurrency(purchase.total)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto mt-5">
+                    <table className="w-full text-sm min-w-[480px]">
+                      <thead>
+                        <tr className="text-left text-[#e7bd68] border-b border-[#713044]">
+                          <th className="py-2 pr-3">Item</th>
+                          <th className="py-2 px-3">Quantity</th>
+                          <th className="py-2 px-3">Unit Price</th>
+                          <th className="py-2 pl-3 text-right">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {purchase.items.map((item, index) => (
+                          <tr
+                            key={`${item.inventoryItemId}-${index}`}
+                            className="border-b border-[#713044]/40"
+                          >
+                            <td className="py-3 pr-3">{item.name}</td>
+                            <td className="py-3 px-3">
+                              {item.quantity} {item.unit}
+                            </td>
+                            <td className="py-3 px-3">
+                              {formatCurrency(item.unitPrice)}
+                            </td>
+                            <td className="py-3 pl-3 text-right font-semibold">
+                              {formatCurrency(item.total)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5 text-sm">
+                    <div className="bg-[#250910] rounded-lg p-3">
+                      <p className="text-[#c8aeb4]">Subtotal</p>
+                      <p className="font-bold mt-1">
+                        {formatCurrency(purchase.subtotal)}
+                      </p>
+                    </div>
+
+                    <div className="bg-[#250910] rounded-lg p-3">
+                      <p className="text-[#c8aeb4]">Paid</p>
+                      <p className="font-bold text-green-300 mt-1">
+                        {formatCurrency(purchase.amountPaid)}
+                      </p>
+                    </div>
+
+                    <div className="bg-[#250910] rounded-lg p-3">
+                      <p className="text-[#c8aeb4]">Outstanding</p>
+                      <p className="font-bold text-red-300 mt-1">
+                        {formatCurrency(balance)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {purchase.notes && (
+                    <p className="text-sm text-[#c8aeb4] mt-4">
+                      Notes: {purchase.notes}
+                    </p>
+                  )}
+
+                  {balance > 0 && (
+                    <div className="flex flex-col sm:flex-row gap-3 mt-5 pt-4 border-t border-[#713044]">
+                      <input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        value={paymentInputs[purchase.id] || ""}
+                        onChange={(e) =>
+                          setPaymentInputs((current) => ({
+                            ...current,
+                            [purchase.id]: e.target.value,
+                          }))
+                        }
+                        placeholder={`Outstanding: ${formatCurrency(balance)}`}
+                        className={`${inputClass} sm:max-w-xs`}
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() => recordSupplierPayment(purchase)}
+                        disabled={paymentSaving === purchase.id}
+                        className="px-5 py-3 rounded-xl bg-green-700 hover:bg-green-600 font-bold disabled:opacity-50"
+                      >
+                        {paymentSaving === purchase.id
+                          ? "Saving..."
+                          : "Record Payment"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* SUPPLIER MANAGEMENT */}
+
+      <section className={`${panel} mb-8`}>
+        <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
+          <div>
+            <p className="text-xs uppercase tracking-widest text-[#e7bd68] font-bold mb-2">
+              Supplier Directory
+            </p>
+            <h2 className="text-2xl font-bold">Manage Suppliers</h2>
           </div>
 
-          {editingSupplier && (
-            <span className="text-xs text-[#e7bd68] bg-[#650d1c] border border-[#713044] rounded-full px-3 py-2">
-              Editing
-            </span>
-          )}
+          <button
+            type="button"
+            onClick={resetSupplierForm}
+            className={primaryButton}
+          >
+            + New Supplier
+          </button>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-
           <div>
-            <label className={labelClass}>
-              Supplier / Business Name *
-            </label>
-
+            <label className={labelClass}>Supplier / Business Name *</label>
             <input
-              type="text"
-              value={form.name}
-              placeholder="Example: Fresh Vegetables Supplier"
+              value={supplierForm.name}
               onChange={(e) =>
-                setForm({
-                  ...form,
-                  name: e.target.value,
-                })
+                setSupplierForm({ ...supplierForm, name: e.target.value })
               }
+              placeholder="Supplier business name"
               className={inputClass}
             />
           </div>
 
           <div>
-            <label className={labelClass}>
-              Contact Person
-            </label>
-
+            <label className={labelClass}>Contact Person</label>
             <input
-              type="text"
-              value={form.contactPerson}
-              placeholder="Contact person's name"
+              value={supplierForm.contactPerson}
               onChange={(e) =>
-                setForm({
-                  ...form,
+                setSupplierForm({
+                  ...supplierForm,
                   contactPerson: e.target.value,
                 })
               }
+              placeholder="Contact person's name"
               className={inputClass}
             />
           </div>
 
           <div>
-            <label className={labelClass}>
-              Phone Number *
-            </label>
-
+            <label className={labelClass}>Phone Number *</label>
             <input
               type="tel"
-              value={form.phone}
-              placeholder="Supplier phone number"
+              value={supplierForm.phone}
               onChange={(e) =>
-                setForm({
-                  ...form,
-                  phone: e.target.value,
-                })
+                setSupplierForm({ ...supplierForm, phone: e.target.value })
               }
+              placeholder="Supplier phone number"
               className={inputClass}
             />
           </div>
 
           <div>
-            <label className={labelClass}>
-              Email Address
-            </label>
-
+            <label className={labelClass}>Email Address</label>
             <input
               type="email"
-              value={form.email}
-              placeholder="supplier@example.com"
+              value={supplierForm.email}
               onChange={(e) =>
-                setForm({
-                  ...form,
-                  email: e.target.value,
-                })
+                setSupplierForm({ ...supplierForm, email: e.target.value })
               }
+              placeholder="supplier@example.com"
               className={inputClass}
             />
           </div>
 
           <div className="md:col-span-2">
-            <label className={labelClass}>
-              Address
-            </label>
-
+            <label className={labelClass}>Address</label>
             <textarea
               rows={2}
-              value={form.address}
-              placeholder="Supplier address"
+              value={supplierForm.address}
               onChange={(e) =>
-                setForm({
-                  ...form,
-                  address: e.target.value,
-                })
+                setSupplierForm({ ...supplierForm, address: e.target.value })
               }
+              placeholder="Supplier address"
               className={`${inputClass} resize-y`}
             />
           </div>
 
           <div className="md:col-span-2">
-            <label className={labelClass}>
-              Notes
-            </label>
-
+            <label className={labelClass}>Notes</label>
             <textarea
-              rows={3}
-              value={form.notes}
-              placeholder="Products supplied, delivery details, payment terms..."
+              rows={2}
+              value={supplierForm.notes}
               onChange={(e) =>
-                setForm({
-                  ...form,
-                  notes: e.target.value,
-                })
+                setSupplierForm({ ...supplierForm, notes: e.target.value })
               }
+              placeholder="Products supplied, delivery details, payment terms..."
               className={`${inputClass} resize-y`}
             />
           </div>
@@ -395,19 +965,16 @@ function PurchaseManagement() {
             <label className="flex items-center gap-3 bg-[#451421] border border-[#713044] rounded-xl p-4 cursor-pointer">
               <input
                 type="checkbox"
-                checked={form.active}
+                checked={supplierForm.active}
                 onChange={(e) =>
-                  setForm({
-                    ...form,
+                  setSupplierForm({
+                    ...supplierForm,
                     active: e.target.checked,
                   })
                 }
                 className="w-5 h-5 accent-green-500"
               />
-
-              <span className="font-semibold">
-                Active supplier
-              </span>
+              <span className="font-semibold">Active supplier</span>
             </label>
           </div>
         </div>
@@ -426,12 +993,12 @@ function PurchaseManagement() {
                 : "Save Supplier"}
           </button>
 
-          {(editingSupplier || form.name || form.phone) && (
+          {(editingSupplier || supplierForm.name || supplierForm.phone) && (
             <button
               type="button"
-              onClick={resetForm}
+              onClick={resetSupplierForm}
               disabled={saving}
-              className="px-5 py-3 rounded-xl border border-[#713044] bg-[#250910] hover:bg-[#451421] font-semibold transition"
+              className="px-5 py-3 rounded-xl border border-[#713044] bg-[#250910] hover:bg-[#451421] font-semibold"
             >
               Clear Form
             </button>
@@ -439,15 +1006,12 @@ function PurchaseManagement() {
         </div>
       </section>
 
-      {/* SUPPLIER DIRECTORY */}
+      {/* SUPPLIER LIST */}
 
       <section className={panel}>
         <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
           <div>
-            <h2 className="text-2xl font-bold">
-              Supplier Directory
-            </h2>
-
+            <h2 className="text-2xl font-bold">Supplier Directory</h2>
             <p className="text-sm text-[#c8aeb4] mt-1">
               {filteredSuppliers.length} supplier
               {filteredSuppliers.length === 1 ? "" : "s"} displayed
@@ -458,12 +1022,9 @@ function PurchaseManagement() {
             <input
               type="checkbox"
               checked={showInactive}
-              onChange={(e) =>
-                setShowInactive(e.target.checked)
-              }
+              onChange={(e) => setShowInactive(e.target.checked)}
               className="w-4 h-4 accent-red-500"
             />
-
             Show inactive
           </label>
         </div>
@@ -477,13 +1038,9 @@ function PurchaseManagement() {
         />
 
         {filteredSuppliers.length === 0 ? (
-          <div className="text-center py-12 bg-[#451421] border border-[#713044] rounded-xl">
+          <div className="text-center py-10 bg-[#451421] border border-[#713044] rounded-xl">
             <div className="text-4xl mb-3">📦</div>
-
-            <p className="font-semibold">
-              No suppliers found.
-            </p>
-
+            <p className="font-semibold">No suppliers found.</p>
             <p className="text-sm text-[#c8aeb4] mt-2">
               Add a supplier or change your search.
             </p>
@@ -496,7 +1053,6 @@ function PurchaseManagement() {
                 className="bg-[#451421] border border-[#713044]/70 rounded-xl p-4 md:p-5"
               >
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-3">
                       <h3 className="text-xl font-bold break-words">
@@ -546,18 +1102,16 @@ function PurchaseManagement() {
                   <div className="flex flex-wrap gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => startEditing(supplier)}
-                      className="px-4 py-3 rounded-lg bg-blue-700 hover:bg-blue-600 font-semibold transition"
+                      onClick={() => startEditingSupplier(supplier)}
+                      className="px-4 py-3 rounded-lg bg-blue-700 hover:bg-blue-600 font-semibold"
                     >
                       Edit
                     </button>
 
                     <button
                       type="button"
-                      onClick={() =>
-                        toggleSupplierStatus(supplier)
-                      }
-                      className={`px-4 py-3 rounded-lg font-semibold transition ${
+                      onClick={() => toggleSupplierStatus(supplier)}
+                      className={`px-4 py-3 rounded-lg font-semibold ${
                         supplier.active
                           ? "bg-red-800 hover:bg-red-700"
                           : "bg-green-700 hover:bg-green-600"
