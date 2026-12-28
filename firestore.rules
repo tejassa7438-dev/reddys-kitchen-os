@@ -4,10 +4,6 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // =========================================
-    // AUTH HELPERS
-    // =========================================
-
     function signedIn() {
       return request.auth != null;
     }
@@ -22,177 +18,105 @@ service cloud.firestore {
         && request.auth.token.firebase.sign_in_provider != "anonymous";
     }
 
-    // =========================================
-    // MENU
-    // =========================================
-
     match /menu/{menuId} {
       allow read: if true;
       allow create, update, delete: if staff();
     }
-
-    // =========================================
-    // CATEGORIES
-    // =========================================
 
     match /categories/{categoryId} {
       allow read: if true;
       allow create, update, delete: if staff();
     }
 
-    // =========================================
-    // SETTINGS
-    // =========================================
-
     match /settings/{settingId} {
       allow read: if signedIn();
       allow create, update, delete: if staff();
     }
 
-    // =========================================
-    // TABLE SESSIONS
-    // =========================================
-
     match /tableSessions/{sessionId} {
       allow read, write: if staff();
     }
-
-    // =========================================
-    // TABLE STATE
-    // =========================================
 
     match /tableState/{tableId} {
       allow read, create, update, delete: if staff();
     }
 
-    // =========================================
-    // ORDERS
-    // =========================================
-
     match /orders/{orderId} {
 
-      // READ ONE ORDER
       allow get: if staff()
         || (
           customer()
           && resource.data.customerUid == request.auth.uid
         );
 
-      // LIST ORDERS
       allow list: if staff();
 
-      // CREATE ORDERS
       allow create: if
         (
-          // -----------------------------------
-          // CUSTOMER QR DINE-IN ORDER
-          // -----------------------------------
-
           customer()
-
           && request.resource.data.customerUid == request.auth.uid
-
           && request.resource.data.table is int
           && request.resource.data.table >= 1
           && request.resource.data.table <= 12
-
           && request.resource.data.tableSessionId is string
-
           && exists(
             /databases/$(database)/documents/tableSessions/$(request.resource.data.tableSessionId)
           )
-
           && get(
             /databases/$(database)/documents/tableSessions/$(request.resource.data.tableSessionId)
           ).data.active == true
-
           && get(
             /databases/$(database)/documents/tableSessions/$(request.resource.data.tableSessionId)
           ).data.table == request.resource.data.table
-
           && request.resource.data.status == "Pending"
           && request.resource.data.paymentStatus == "Unpaid"
-
           && request.resource.data.items is list
           && request.resource.data.items.size() > 0
-
           && request.resource.data.batches is list
           && request.resource.data.batches.size() > 0
-
           && request.resource.data.total is number
           && request.resource.data.total >= 0
-
-          // Customer-created orders must be dine-in.
           && (
             !("orderType" in request.resource.data)
             || request.resource.data.orderType == "DineIn"
           )
         )
-
         ||
-
         (
-          // -----------------------------------
-          // STAFF TAKEAWAY POS ORDER
-          // -----------------------------------
-
           staff()
-
           && request.resource.data.orderType == "Takeaway"
-
           && request.resource.data.table is int
           && request.resource.data.table == 0
-
           && request.resource.data.tableSessionId is string
           && request.resource.data.tableSessionId.matches("^TAKEAWAY-[0-9]+$")
-
           && request.resource.data.customerUid == "POS"
-
           && request.resource.data.status == "Pending"
           && request.resource.data.paymentStatus == "Paid"
-
           && request.resource.data.paymentMethod in ["Cash", "UPI"]
           && request.resource.data.paidAt is string
-
           && request.resource.data.items is list
           && request.resource.data.items.size() > 0
-
           && request.resource.data.batches is list
           && request.resource.data.batches.size() > 0
-
           && request.resource.data.total is number
           && request.resource.data.total > 0
-
           && request.resource.data.customerName is string
           && request.resource.data.createdAt is string
         );
 
-      // STAFF UPDATE
       allow update: if staff();
 
-      // CUSTOMER UPDATE
       allow update: if customer()
-
         && resource.data.customerUid == request.auth.uid
         && request.resource.data.customerUid == resource.data.customerUid
-
-        // TABLE CANNOT CHANGE
         && request.resource.data.table == resource.data.table
-
-        // SESSION CANNOT CHANGE
         && request.resource.data.tableSessionId == resource.data.tableSessionId
-
-        // PAYMENT CANNOT BE CHANGED BY CUSTOMER
         && resource.data.paymentStatus == "Unpaid"
         && request.resource.data.paymentStatus == "Unpaid"
         && request.resource.data.paymentMethod == null
         && request.resource.data.paidAt == null
-
-        // ORDER STATUS
         && resource.data.status != "Completed"
         && request.resource.data.status == "Pending"
-
-        // ONLY ALLOWED FIELDS MAY CHANGE
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           "items",
           "batches",
@@ -203,14 +127,30 @@ service cloud.firestore {
           "instructions"
         ]);
 
-      // DELETE
       allow delete: if staff();
     }
 
-    // =========================================
-    // DENY EVERYTHING ELSE
-    // =========================================
+    // SUPPLIER MANAGEMENT
+    match /suppliers/{supplierId} {
+      allow read, create, update, delete: if staff();
+    }
 
+    // INVENTORY MANAGEMENT
+    match /inventory/{itemId} {
+      allow read, create, update, delete: if staff();
+    }
+
+    // PURCHASE RECORDS
+    match /purchases/{purchaseId} {
+      allow read, create, update, delete: if staff();
+    }
+
+    // STOCK MOVEMENT HISTORY
+    match /stockMovements/{movementId} {
+      allow read, create, update, delete: if staff();
+    }
+
+    // DENY EVERYTHING ELSE
     match /{document=**} {
       allow read, write: if false;
     }
