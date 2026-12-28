@@ -12,6 +12,7 @@ import {
   Table2,
   ShoppingCart,
   Package,
+  Boxes,
 } from "lucide-react";
 
 interface Props {
@@ -27,6 +28,7 @@ const navItems = [
   { name: "Billing", path: "/admin/billing", icon: CreditCard },
   { name: "POS", path: "/admin/pos", icon: ShoppingCart },
   { name: "Purchase Management", path: "/admin/purchases", icon: Package },
+  { name: "Inventory Management", path: "/admin/inventory", icon: Boxes },
   { name: "Sales Reports", path: "/admin/reports", icon: BarChart3 },
   { name: "Kitchen", path: "/kitchen", icon: ChefHat },
   { name: "Settings", path: "/admin/settings", icon: Settings },
