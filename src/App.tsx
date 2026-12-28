@@ -31,6 +31,7 @@ import BillingManagement from "./pages/Admin/BillingManagement";
 import SalesReports from "./pages/Admin/SalesReports";
 import Settings from "./pages/Admin/Settings";
 import PurchaseManagement from "./pages/Admin/PurchaseManagement";
+import InventoryManagement from "./pages/Admin/InventoryManagement";
 
 function App() {
   return (
@@ -134,6 +135,18 @@ function App() {
             <ProtectedRoute>
               <AdminLayout title="Supplier & Purchase Management">
                 <PurchaseManagement />
+              </AdminLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        {/* INVENTORY MANAGEMENT */}
+        <Route
+          path="/admin/inventory"
+          element={
+            <ProtectedRoute>
+              <AdminLayout title="Inventory Management">
+                <InventoryManagement />
               </AdminLayout>
             </ProtectedRoute>
           }
