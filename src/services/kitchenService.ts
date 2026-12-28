@@ -36,18 +36,28 @@ export const kitchenService = {
         throw new Error("This order has no kitchen batches.");
       }
 
-      const updatedBatches = order.batches.map((batch) =>
-        batch.id === batchId
-          ? {
-              ...batch,
-              status,
-              preparingAt:
-                status === "Preparing"
-                  ? new Date().toISOString()
-                  : batch.preparingAt,
-            }
-          : batch
-      );
+      const updatedBatches = order.batches.map((batch) => {
+        if (batch.id !== batchId) {
+          return batch;
+        }
+
+        const updatedBatch = {
+          ...batch,
+          status,
+        };
+
+        if (
+          status === "Preparing" &&
+          batch.status !== "Preparing"
+        ) {
+          return {
+            ...updatedBatch,
+            preparingAt: new Date().toISOString(),
+          };
+        }
+
+        return updatedBatch;
+      });
 
       const updatedBatch = updatedBatches.find(
         (batch) => batch.id === batchId
@@ -105,13 +115,19 @@ export const kitchenService = {
         throw new Error("Order not found.");
       }
 
-      transaction.update(orderRef, {
-        status,
-        preparingAt:
-          status === "Preparing"
-            ? new Date().toISOString()
-            : (freshSnapshot.data() as Order).preparingAt ?? null,
-      });
+      const updateData: {
+        status: OrderStatus;
+        preparingAt?: string;
+      } = { status };
+
+      if (
+        status === "Preparing" &&
+        (freshSnapshot.data() as Order).status !== "Preparing"
+      ) {
+        updateData.preparingAt = new Date().toISOString();
+      }
+
+      transaction.update(orderRef, updateData);
     });
   },
 };
