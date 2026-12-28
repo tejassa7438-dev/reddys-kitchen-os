@@ -1,13 +1,11 @@
+
 import {
   BrowserRouter,
   Routes,
   Route,
 } from "react-router-dom";
 
-// =========================================
 // CUSTOMER
-// =========================================
-
 import WelcomePage from "./pages/Home/WelcomePage";
 import MenuPage from "./pages/Menu/MenuPage";
 import CartPage from "./pages/Cart/CartPage";
@@ -15,23 +13,14 @@ import CheckoutPage from "./pages/checkout/CheckoutPage";
 import OrderSuccessPage from "./pages/OrderSuccess/OrderSuccessPage";
 import TrackOrderPage from "./pages/TrackOrder/TrackOrderPage";
 
-// =========================================
 // STAFF AUTH
-// =========================================
-
 import StaffLoginPage from "./pages/Auth/StaffLoginPage";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 
-// =========================================
 // KITCHEN
-// =========================================
-
 import KitchenPage from "./pages/Kitchen/KitchenPage";
 
-// =========================================
 // ADMIN
-// =========================================
-
 import AdminDashboard from "./pages/Admin/AdminDashboard";
 import MenuManagement from "./pages/Admin/MenuManagement";
 import OrdersManagement from "./pages/Admin/OrdersManagement";
@@ -40,78 +29,27 @@ import TableManagement from "./pages/Admin/TableManagement";
 import BillingManagement from "./pages/Admin/BillingManagement";
 import SalesReports from "./pages/Admin/SalesReports";
 import Settings from "./pages/Admin/Settings";
-
+import PurchaseManagement from "./pages/Admin/PurchaseManagement";
 
 function App() {
-
   return (
-
     <BrowserRouter>
-
       <Routes>
 
-        {/* ================================= */}
         {/* CUSTOMER */}
-        {/* ================================= */}
 
-        <Route
-          path="/"
-          element={
-            <WelcomePage />
-          }
-        />
+        <Route path="/" element={<WelcomePage />} />
+        <Route path="/menu" element={<MenuPage />} />
+        <Route path="/cart" element={<CartPage />} />
+        <Route path="/checkout" element={<CheckoutPage />} />
+        <Route path="/success" element={<OrderSuccessPage />} />
+        <Route path="/track/:orderId" element={<TrackOrderPage />} />
 
-        <Route
-          path="/menu"
-          element={
-            <MenuPage />
-          }
-        />
-
-        <Route
-          path="/cart"
-          element={
-            <CartPage />
-          }
-        />
-
-        <Route
-          path="/checkout"
-          element={
-            <CheckoutPage />
-          }
-        />
-
-        <Route
-          path="/success"
-          element={
-            <OrderSuccessPage />
-          }
-        />
-
-        <Route
-          path="/track/:orderId"
-          element={
-            <TrackOrderPage />
-          }
-        />
-
-
-        {/* ================================= */}
         {/* STAFF LOGIN */}
-        {/* ================================= */}
 
-        <Route
-          path="/staff-login"
-          element={
-            <StaffLoginPage />
-          }
-        />
+        <Route path="/staff-login" element={<StaffLoginPage />} />
 
-
-        {/* ================================= */}
         {/* KITCHEN */}
-        {/* ================================= */}
 
         <Route
           path="/kitchen"
@@ -122,10 +60,7 @@ function App() {
           }
         />
 
-
-        {/* ================================= */}
         {/* ADMIN DASHBOARD */}
-        {/* ================================= */}
 
         <Route
           path="/admin"
@@ -136,10 +71,7 @@ function App() {
           }
         />
 
-
-        {/* ================================= */}
         {/* MENU MANAGEMENT */}
-        {/* ================================= */}
 
         <Route
           path="/admin/menu"
@@ -150,10 +82,7 @@ function App() {
           }
         />
 
-
-        {/* ================================= */}
         {/* ORDERS */}
-        {/* ================================= */}
 
         <Route
           path="/admin/orders"
@@ -164,10 +93,7 @@ function App() {
           }
         />
 
-
-        {/* ================================= */}
         {/* POS */}
-        {/* ================================= */}
 
         <Route
           path="/admin/pos"
@@ -178,10 +104,7 @@ function App() {
           }
         />
 
-
-        {/* ================================= */}
         {/* TABLE MANAGEMENT */}
-        {/* ================================= */}
 
         <Route
           path="/admin/tables"
@@ -192,10 +115,7 @@ function App() {
           }
         />
 
-
-        {/* ================================= */}
         {/* BILLING */}
-        {/* ================================= */}
 
         <Route
           path="/admin/billing"
@@ -206,10 +126,7 @@ function App() {
           }
         />
 
-
-        {/* ================================= */}
         {/* SALES REPORTS */}
-        {/* ================================= */}
 
         <Route
           path="/admin/reports"
@@ -220,10 +137,18 @@ function App() {
           }
         />
 
+        {/* SUPPLIER & PURCHASE MANAGEMENT */}
 
-        {/* ================================= */}
+        <Route
+          path="/admin/purchases"
+          element={
+            <ProtectedRoute>
+              <PurchaseManagement />
+            </ProtectedRoute>
+          }
+        />
+
         {/* SETTINGS */}
-        {/* ================================= */}
 
         <Route
           path="/admin/settings"
@@ -234,74 +159,35 @@ function App() {
           }
         />
 
-
-        {/* ================================= */}
         {/* 404 */}
-        {/* ================================= */}
 
         <Route
           path="*"
           element={
-
-            <div className="
-              min-h-screen
-              bg-zinc-950
-              text-white
-              flex
-              items-center
-              justify-center
-            ">
-
+            <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center">
               <div className="text-center">
-
-                <h1 className="
-                  text-7xl
-                  font-bold
-                  text-red-500
-                ">
+                <h1 className="text-7xl font-bold text-red-500">
                   404
                 </h1>
 
-
-                <p className="
-                  text-2xl
-                  mt-4
-                ">
+                <p className="text-2xl mt-4">
                   Page Not Found
                 </p>
 
-
                 <a
                   href="/"
-                  className="
-                    inline-block
-                    mt-6
-                    bg-red-600
-                    hover:bg-red-700
-                    px-6
-                    py-3
-                    rounded-xl
-                    font-semibold
-                    transition
-                  "
+                  className="inline-block mt-6 bg-red-600 hover:bg-red-700 px-6 py-3 rounded-xl font-semibold transition"
                 >
                   Back Home
                 </a>
-
               </div>
-
             </div>
-
           }
         />
 
       </Routes>
-
     </BrowserRouter>
-
   );
-
 }
-
 
 export default App;
