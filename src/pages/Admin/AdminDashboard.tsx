@@ -18,7 +18,6 @@ import {
 import AdminLayout from "../../components/admin/AdminLayout";
 import Loading from "../../components/ui/Loading";
 import StatCard from "../../components/ui/StatCard";
-import ChristmasTheme from "../../components/theme/ChristmasTheme";
 
 import { menuService } from "../../services/menuService";
 import { orderService } from "../../services/orderService";
@@ -31,31 +30,21 @@ function AdminDashboard() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // =========================================
-  // LIVE MENU + ORDERS
-  // =========================================
-
   useEffect(() => {
     const unsubMenu = menuService.subscribe((items) => {
       setMenu(items);
     });
 
-    const unsubOrders = orderService.subscribeToOrders(
-      (items) => {
-        setOrders(items);
-        setLoading(false);
-      }
-    );
+    const unsubOrders = orderService.subscribeToOrders((items) => {
+      setOrders(items);
+      setLoading(false);
+    });
 
     return () => {
       unsubMenu();
       unsubOrders();
     };
   }, []);
-
-  // =========================================
-  // ANALYTICS
-  // =========================================
 
   const analytics = useMemo(() => {
     const now = new Date();
@@ -117,8 +106,6 @@ function AdminDashboard() {
         ? Math.round(todayRevenue / paidOrders.length)
         : 0;
 
-    // BEST SELLING ITEMS
-
     const itemSales: Record<
       string,
       {
@@ -148,8 +135,6 @@ function AdminDashboard() {
       .sort((a, b) => b.quantity - a.quantity)
       .slice(0, 5);
 
-    // TABLE PERFORMANCE
-
     const tableSales: Record<
       string,
       {
@@ -178,15 +163,11 @@ function AdminDashboard() {
       .sort((a, b) => b.revenue - a.revenue)
       .slice(0, 5);
 
-    // TABLE OCCUPANCY
-
     const occupiedTables = new Set(
       orders
         .filter((order) => order.status !== "Completed")
         .map((order) => order.table)
     );
-
-    // RECENT ORDERS
 
     const recent = [...orders]
       .sort(
@@ -216,37 +197,46 @@ function AdminDashboard() {
     };
   }, [orders]);
 
-  // =========================================
-  // LOADING
-  // =========================================
-
   if (loading) {
     return <Loading />;
   }
 
-  // =========================================
-  // PAGE
-  // =========================================
+  const panel =
+    "bg-[#35101a] border border-[#713044] rounded-2xl p-5 sm:p-6 shadow-lg shadow-black/20";
+
+  const smallPanel =
+    "bg-[#451421] border border-[#713044]/70 rounded-xl p-4";
+
+  const actionCard =
+    "block bg-[#35101a] border border-[#713044] rounded-2xl p-5 sm:p-6 hover:bg-[#451421] hover:border-[#e7bd68]/60 transition-all duration-200";
 
   return (
     <AdminLayout title="Dashboard">
-      <ChristmasTheme variant="admin">
+      <div className="space-y-9 text-[#fff3e5]">
 
         {/* HEADER */}
 
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5 mb-8">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="h-2 w-2 rounded-full bg-green-400 animate-pulse" />
+              <span className="text-xs font-bold tracking-[0.2em] uppercase text-green-400">
+                Live Dashboard
+              </span>
+            </div>
+
+            <h1 className="text-3xl sm:text-4xl font-black text-[#fff3e5]">
               Restaurant Overview
             </h1>
 
-            <p className="text-gray-400 mt-2">
+            <p className="text-[#c8aeb4] mt-2">
               Live overview of REDDY'S KITCHEN.
             </p>
           </div>
 
-          <div className="text-sm text-gray-500">
-            Live data •{" "}
+          <div className="bg-[#35101a] border border-[#713044] rounded-xl px-4 py-3 text-sm text-[#e7bd68]">
+            <span className="font-semibold">Today</span>
+            <span className="mx-2 text-[#713044]">•</span>
             {new Date().toLocaleDateString("en-IN", {
               weekday: "long",
               day: "numeric",
@@ -257,141 +247,152 @@ function AdminDashboard() {
 
         {/* MAIN STATS */}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-          <StatCard
-            title="Menu Items"
-            value={menu.length}
-            color="bg-red-600"
-            icon={<UtensilsCrossed />}
-          />
+        <section>
+          <div className="flex items-center gap-2 mb-4">
+            <span className="w-1 h-6 rounded-full bg-[#e7bd68]" />
+            <h2 className="text-xl font-bold">Business Summary</h2>
+          </div>
 
-          <StatCard
-            title="Today's Orders"
-            value={analytics.todayOrders.length}
-            color="bg-blue-600"
-            icon={<ClipboardList />}
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <StatCard
+              title="Menu Items"
+              value={menu.length}
+              color="bg-red-700"
+              icon={<UtensilsCrossed />}
+            />
 
-          <StatCard
-            title="Today's Revenue"
-            value={analytics.todayRevenue}
-            color="bg-green-600"
-            icon={<IndianRupee />}
-          />
+            <StatCard
+              title="Today's Orders"
+              value={analytics.todayOrders.length}
+              color="bg-blue-700"
+              icon={<ClipboardList />}
+            />
 
-          <StatCard
-            title="Average Paid Bill"
-            value={analytics.averageOrderValue}
-            color="bg-purple-600"
-            icon={<TrendingUp />}
-          />
-        </div>
+            <StatCard
+              title="Today's Revenue"
+              value={analytics.todayRevenue}
+              color="bg-green-700"
+              icon={<IndianRupee />}
+            />
+
+            <StatCard
+              title="Average Paid Bill"
+              value={analytics.averageOrderValue}
+              color="bg-purple-700"
+              icon={<TrendingUp />}
+            />
+          </div>
+        </section>
 
         {/* LIVE OPERATIONS */}
 
-        <div className="mt-10">
-          <div className="flex items-center justify-between mb-5">
+        <section>
+          <div className="flex items-center justify-between gap-3 mb-5">
             <div>
-              <h2 className="text-2xl font-bold">
-                Live Operations
-              </h2>
-
-              <p className="text-gray-500 text-sm mt-1">
-                What's happening right now
+              <h2 className="text-2xl font-bold">Live Operations</h2>
+              <p className="text-[#c8aeb4] text-sm mt-1">
+                Current restaurant activity
               </p>
             </div>
 
             <a
               href="/kitchen"
-              className="text-red-500 hover:text-red-400 font-semibold"
+              className="text-[#e7bd68] hover:text-[#fff3e5] font-semibold text-sm"
             >
               Open Kitchen →
             </a>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+            {[
+              {
+                label: "Pending",
+                value: analytics.pending,
+                icon: <Clock3 />,
+                color: "text-amber-300",
+                bg: "bg-amber-500/10",
+              },
+              {
+                label: "Preparing",
+                value: analytics.preparing,
+                icon: <ChefHat />,
+                color: "text-orange-300",
+                bg: "bg-orange-500/10",
+              },
+              {
+                label: "Ready",
+                value: analytics.ready,
+                icon: <CheckCircle />,
+                color: "text-green-300",
+                bg: "bg-green-500/10",
+              },
+              {
+                label: "Served",
+                value: analytics.served,
+                icon: <CheckCircle />,
+                color: "text-purple-300",
+                bg: "bg-purple-500/10",
+              },
+              {
+                label: "Active",
+                value: analytics.active,
+                icon: <ClipboardList />,
+                color: "text-blue-300",
+                bg: "bg-blue-500/10",
+              },
+              {
+                label: "Payment Due",
+                value: analytics.paymentPending.length,
+                icon: <CreditCard />,
+                color: "text-red-300",
+                bg: "bg-red-500/10",
+              },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className={`
+                  ${panel}
+                  p-4 sm:p-5
+                  hover:border-[#e7bd68]/50
+                  transition-colors
+                `}
+              >
+                <div
+                  className={`${item.bg} ${item.color} w-10 h-10 rounded-xl flex items-center justify-center`}
+                >
+                  {item.icon}
+                </div>
 
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
-              <div className="bg-yellow-600/20 w-fit p-3 rounded-xl">
-                <Clock3 className="text-yellow-400" />
+                <p className="text-[#c8aeb4] mt-4 text-sm">
+                  {item.label}
+                </p>
+
+                <p className={`text-3xl font-black mt-1 ${item.color}`}>
+                  {item.value}
+                </p>
               </div>
-              <p className="text-gray-400 mt-4">Pending</p>
-              <p className="text-3xl font-bold text-yellow-400 mt-1">
-                {analytics.pending}
-              </p>
-            </div>
-
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
-              <div className="bg-orange-600/20 w-fit p-3 rounded-xl">
-                <ChefHat className="text-orange-400" />
-              </div>
-              <p className="text-gray-400 mt-4">Preparing</p>
-              <p className="text-3xl font-bold text-orange-400 mt-1">
-                {analytics.preparing}
-              </p>
-            </div>
-
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
-              <div className="bg-green-600/20 w-fit p-3 rounded-xl">
-                <CheckCircle className="text-green-400" />
-              </div>
-              <p className="text-gray-400 mt-4">Ready</p>
-              <p className="text-3xl font-bold text-green-400 mt-1">
-                {analytics.ready}
-              </p>
-            </div>
-
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
-              <div className="bg-purple-600/20 w-fit p-3 rounded-xl">
-                <CheckCircle className="text-purple-400" />
-              </div>
-              <p className="text-gray-400 mt-4">Served</p>
-              <p className="text-3xl font-bold text-purple-400 mt-1">
-                {analytics.served}
-              </p>
-            </div>
-
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
-              <div className="bg-blue-600/20 w-fit p-3 rounded-xl">
-                <ClipboardList className="text-blue-400" />
-              </div>
-              <p className="text-gray-400 mt-4">Active</p>
-              <p className="text-3xl font-bold text-blue-400 mt-1">
-                {analytics.active}
-              </p>
-            </div>
-
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
-              <div className="bg-red-600/20 w-fit p-3 rounded-xl">
-                <CreditCard className="text-red-400" />
-              </div>
-              <p className="text-gray-400 mt-4">Payment Due</p>
-              <p className="text-3xl font-bold text-red-400 mt-1">
-                {analytics.paymentPending.length}
-              </p>
-            </div>
-
+            ))}
           </div>
-        </div>
+        </section>
 
-        {/* TABLES + PAYMENT */}
+        {/* TABLE STATUS + PAYMENT OVERVIEW */}
 
-        <div className="grid lg:grid-cols-2 gap-6 mt-8">
+        <section className="grid lg:grid-cols-2 gap-5">
 
           {/* TABLE STATUS */}
 
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+          <div className={panel}>
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold">
-                  Table Status
-                </h2>
-                <p className="text-gray-500 text-sm mt-1">
+                <h2 className="text-xl font-bold">Table Status</h2>
+                <p className="text-[#c8aeb4] text-sm mt-1">
                   12 restaurant tables
                 </p>
               </div>
 
-              <Table2 className="text-blue-400" size={30} />
+              <div className="bg-blue-500/10 text-blue-300 p-3 rounded-xl">
+                <Table2 size={26} />
+              </div>
             </div>
 
             <div className="mt-6 grid grid-cols-4 sm:grid-cols-6 gap-3">
@@ -407,17 +408,17 @@ function AdminDashboard() {
                     key={table}
                     className={`rounded-xl p-3 text-center border ${
                       occupied
-                        ? "bg-red-600/20 border-red-700"
-                        : "bg-green-600/20 border-green-700"
+                        ? "bg-red-500/10 border-red-500/40"
+                        : "bg-green-500/10 border-green-500/40"
                     }`}
                   >
-                    <div className="font-bold">{table}</div>
+                    <div className="font-black text-lg">{table}</div>
 
                     <div
-                      className={`text-xs mt-1 ${
+                      className={`text-xs mt-1 font-semibold ${
                         occupied
-                          ? "text-red-400"
-                          : "text-green-400"
+                          ? "text-red-300"
+                          : "text-green-300"
                       }`}
                     >
                       {occupied ? "Busy" : "Free"}
@@ -429,56 +430,56 @@ function AdminDashboard() {
 
             <a
               href="/admin/tables"
-              className="block mt-5 text-center bg-zinc-800 hover:bg-zinc-700 rounded-xl py-3 font-semibold transition"
+              className="block mt-5 text-center bg-[#650d1c] hover:bg-[#8f1028] border border-[#713044] rounded-xl py-3 font-semibold text-[#fff3e5] transition"
             >
-              Manage Tables
+              Manage Tables →
             </a>
           </div>
 
           {/* PAYMENT STATUS */}
 
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+          <div className={panel}>
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold">
-                  Payment Overview
-                </h2>
-                <p className="text-gray-500 text-sm mt-1">
+                <h2 className="text-xl font-bold">Payment Overview</h2>
+                <p className="text-[#c8aeb4] text-sm mt-1">
                   Today's paid revenue
                 </p>
               </div>
 
-              <CreditCard className="text-green-400" size={30} />
+              <div className="bg-green-500/10 text-green-300 p-3 rounded-xl">
+                <CreditCard size={26} />
+              </div>
             </div>
 
-            <div className="mt-6 grid grid-cols-2 gap-4">
-              <div className="bg-zinc-800 rounded-xl p-5">
-                <p className="text-gray-400">Cash</p>
-                <p className="text-2xl font-bold text-green-400 mt-2">
+            <div className="mt-6 grid grid-cols-2 gap-3">
+              <div className={smallPanel}>
+                <p className="text-[#c8aeb4] text-sm">Cash</p>
+                <p className="text-2xl font-black text-green-300 mt-2">
                   ₹{analytics.cashRevenue}
                 </p>
               </div>
 
-              <div className="bg-zinc-800 rounded-xl p-5">
-                <p className="text-gray-400">UPI</p>
-                <p className="text-2xl font-bold text-blue-400 mt-2">
+              <div className={smallPanel}>
+                <p className="text-[#c8aeb4] text-sm">UPI</p>
+                <p className="text-2xl font-black text-blue-300 mt-2">
                   ₹{analytics.upiRevenue}
                 </p>
               </div>
             </div>
 
-            <div className="mt-4 bg-red-950/30 border border-red-900 rounded-xl p-4">
+            <div className="mt-4 bg-red-950/40 border border-red-800/60 rounded-xl p-4">
               <div className="flex items-center gap-3">
-                <AlertCircle className="text-red-400" />
+                <AlertCircle className="text-red-300 shrink-0" />
 
                 <div>
-                  <p className="font-semibold">
+                  <p className="font-bold">
                     {analytics.paymentPending.length} payment
                     {analytics.paymentPending.length === 1 ? "" : "s"} pending
                   </p>
 
-                  <p className="text-sm text-gray-500">
-                    Completed/served orders awaiting payment
+                  <p className="text-sm text-[#c8aeb4] mt-1">
+                    Orders awaiting payment
                   </p>
                 </div>
               </div>
@@ -486,90 +487,87 @@ function AdminDashboard() {
 
             <a
               href="/admin/billing"
-              className="block mt-5 text-center bg-red-600 hover:bg-red-700 rounded-xl py-3 font-semibold transition"
+              className="block mt-5 text-center bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-red-500 rounded-xl py-3 font-bold text-white transition"
             >
-              Open Billing
+              Open Billing →
             </a>
           </div>
-
-        </div>
+        </section>
 
         {/* TODAY'S PERFORMANCE */}
 
-        <div className="mt-10">
+        <section>
           <h2 className="text-2xl font-bold mb-5">
             Today's Performance
           </h2>
 
-          <div className="grid md:grid-cols-3 gap-5">
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
-              <p className="text-gray-400">Paid Orders</p>
-              <p className="text-4xl font-bold text-green-400 mt-2">
+          <div className="grid md:grid-cols-3 gap-4">
+            <div className={panel}>
+              <p className="text-[#c8aeb4]">Paid Orders</p>
+              <p className="text-4xl font-black text-green-300 mt-3">
                 {analytics.paidOrders.length}
               </p>
             </div>
 
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
-              <p className="text-gray-400">Paid Revenue</p>
-              <p className="text-4xl font-bold text-yellow-400 mt-2">
+            <div className={panel}>
+              <p className="text-[#c8aeb4]">Paid Revenue</p>
+              <p className="text-4xl font-black text-[#e7bd68] mt-3">
                 ₹{analytics.todayRevenue}
               </p>
             </div>
 
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
-              <p className="text-gray-400">Orders Today</p>
-              <p className="text-4xl font-bold text-blue-400 mt-2">
+            <div className={panel}>
+              <p className="text-[#c8aeb4]">Orders Today</p>
+              <p className="text-4xl font-black text-blue-300 mt-3">
                 {analytics.todayOrders.length}
               </p>
             </div>
           </div>
-        </div>
+        </section>
 
         {/* BEST SELLERS + TOP TABLES */}
 
-        <div className="grid lg:grid-cols-2 gap-6 mt-10">
+        <section className="grid lg:grid-cols-2 gap-5">
 
           {/* BEST SELLERS */}
 
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+          <div className={panel}>
             <div className="flex items-center gap-3 mb-6">
-              <div className="bg-yellow-600/20 p-3 rounded-xl">
-                <Trophy className="text-yellow-400" />
+              <div className="bg-amber-500/10 text-amber-300 p-3 rounded-xl">
+                <Trophy />
               </div>
 
               <div>
-                <h2 className="text-2xl font-bold">
-                  Best Sellers
-                </h2>
-                <p className="text-gray-500 text-sm">
+                <h2 className="text-xl font-bold">Best Sellers</h2>
+                <p className="text-[#c8aeb4] text-sm">
                   Based on paid orders
                 </p>
               </div>
             </div>
 
             {analytics.bestSellers.length === 0 ? (
-              <div className="text-center py-10 text-gray-500">
+              <div className="text-center py-10 text-[#c8aeb4]">
                 No paid sales today.
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {analytics.bestSellers.map((item, index) => (
                   <div
                     key={item.name}
-                    className="flex items-center gap-4 bg-zinc-800 rounded-xl p-4"
+                    className="flex items-center gap-4 bg-[#451421] border border-[#713044]/60 rounded-xl p-4"
                   >
-                    <div className="w-10 h-10 rounded-full bg-zinc-700 flex items-center justify-center font-bold">
+                    <div className="w-10 h-10 shrink-0 rounded-full bg-[#650d1c] border border-[#e7bd68]/30 flex items-center justify-center font-black text-[#e7bd68]">
                       {index + 1}
                     </div>
 
-                    <div className="flex-1">
-                      <p className="font-bold">{item.name}</p>
-                      <p className="text-sm text-gray-500">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold truncate">{item.name}</p>
+                      <p className="text-sm text-[#c8aeb4]">
                         {item.quantity} sold
                       </p>
                     </div>
 
-                    <p className="font-bold text-yellow-400">
+                    <p className="font-black text-[#e7bd68] whitespace-nowrap">
                       ₹{item.revenue}
                     </p>
                   </div>
@@ -580,34 +578,32 @@ function AdminDashboard() {
 
           {/* TOP TABLES */}
 
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6">
+          <div className={panel}>
             <div className="flex items-center gap-3 mb-6">
-              <div className="bg-blue-600/20 p-3 rounded-xl">
-                <Table2 className="text-blue-400" />
+              <div className="bg-blue-500/10 text-blue-300 p-3 rounded-xl">
+                <Table2 />
               </div>
 
               <div>
-                <h2 className="text-2xl font-bold">
-                  Top Tables
-                </h2>
-                <p className="text-gray-500 text-sm">
+                <h2 className="text-xl font-bold">Top Tables</h2>
+                <p className="text-[#c8aeb4] text-sm">
                   Today's paid sales
                 </p>
               </div>
             </div>
 
             {analytics.topTables.length === 0 ? (
-              <div className="text-center py-10 text-gray-500">
+              <div className="text-center py-10 text-[#c8aeb4]">
                 No paid sales today.
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {analytics.topTables.map((table, index) => (
                   <div
                     key={table.table}
-                    className="flex items-center gap-4 bg-zinc-800 rounded-xl p-4"
+                    className="flex items-center gap-4 bg-[#451421] border border-[#713044]/60 rounded-xl p-4"
                   >
-                    <div className="w-10 h-10 rounded-full bg-zinc-700 flex items-center justify-center font-bold">
+                    <div className="w-10 h-10 shrink-0 rounded-full bg-[#650d1c] border border-[#e7bd68]/30 flex items-center justify-center font-black text-[#e7bd68]">
                       {index + 1}
                     </div>
 
@@ -615,13 +611,13 @@ function AdminDashboard() {
                       <p className="font-bold">
                         Table #{table.table}
                       </p>
-                      <p className="text-sm text-gray-500">
+                      <p className="text-sm text-[#c8aeb4]">
                         {table.orders} paid order
                         {table.orders === 1 ? "" : "s"}
                       </p>
                     </div>
 
-                    <p className="font-bold text-green-400">
+                    <p className="font-black text-green-300">
                       ₹{table.revenue}
                     </p>
                   </div>
@@ -629,92 +625,79 @@ function AdminDashboard() {
               </div>
             )}
           </div>
-
-        </div>
+        </section>
 
         {/* QUICK ACTIONS */}
 
-        <div className="mt-12">
-          <h2 className="text-2xl font-bold mb-5">
-            Quick Actions
-          </h2>
+        <section>
+          <h2 className="text-2xl font-bold mb-5">Quick Actions</h2>
 
-          <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-5">
-
-            <a
-              href="/admin/menu"
-              className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 hover:bg-zinc-800 transition"
-            >
-              <h3 className="text-xl font-bold">🍔 Menu</h3>
-              <p className="text-gray-400 mt-2">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <a href="/admin/menu" className={actionCard}>
+              <h3 className="text-lg font-bold text-[#e7bd68]">
+                🍔 Menu
+              </h3>
+              <p className="text-[#c8aeb4] mt-2 text-sm">
                 Manage menu items
               </p>
             </a>
 
-            <a
-              href="/admin/orders"
-              className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 hover:bg-zinc-800 transition"
-            >
-              <h3 className="text-xl font-bold">📦 Orders</h3>
-              <p className="text-gray-400 mt-2">
+            <a href="/admin/orders" className={actionCard}>
+              <h3 className="text-lg font-bold text-[#e7bd68]">
+                📦 Orders
+              </h3>
+              <p className="text-[#c8aeb4] mt-2 text-sm">
                 View customer orders
               </p>
             </a>
 
-            <a
-              href="/admin/billing"
-              className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 hover:bg-zinc-800 transition"
-            >
-              <h3 className="text-xl font-bold">💳 Billing</h3>
-              <p className="text-gray-400 mt-2">
+            <a href="/admin/billing" className={actionCard}>
+              <h3 className="text-lg font-bold text-[#e7bd68]">
+                💳 Billing
+              </h3>
+              <p className="text-[#c8aeb4] mt-2 text-sm">
                 Collect payments
               </p>
             </a>
 
-            <a
-              href="/admin/reports"
-              className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 hover:bg-zinc-800 transition"
-            >
-              <h3 className="text-xl font-bold">📊 Reports</h3>
-              <p className="text-gray-400 mt-2">
+            <a href="/admin/reports" className={actionCard}>
+              <h3 className="text-lg font-bold text-[#e7bd68]">
+                📊 Reports
+              </h3>
+              <p className="text-[#c8aeb4] mt-2 text-sm">
                 View sales reports
               </p>
             </a>
 
-            <a
-              href="/kitchen"
-              className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 hover:bg-zinc-800 transition"
-            >
-              <h3 className="text-xl font-bold">👨‍🍳 Kitchen</h3>
-              <p className="text-gray-400 mt-2">
+            <a href="/kitchen" className={actionCard}>
+              <h3 className="text-lg font-bold text-[#e7bd68]">
+                👨‍🍳 Kitchen
+              </h3>
+              <p className="text-[#c8aeb4] mt-2 text-sm">
                 Open kitchen dashboard
               </p>
             </a>
-
           </div>
-        </div>
+        </section>
 
         {/* RECENT ORDERS */}
 
-        <div className="mt-12">
-          <div className="flex justify-between items-center mb-5">
-            <h2 className="text-2xl font-bold">
-              Recent Orders
-            </h2>
+        <section>
+          <div className="flex justify-between items-center gap-3 mb-5">
+            <h2 className="text-2xl font-bold">Recent Orders</h2>
 
             <a
               href="/admin/orders"
-              className="text-red-500 hover:text-red-400 font-semibold"
+              className="text-[#e7bd68] hover:text-[#fff3e5] font-semibold text-sm whitespace-nowrap"
             >
               View All →
             </a>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-zinc-800">
+          <div className="overflow-hidden rounded-2xl border border-[#713044] bg-[#35101a]">
             <div className="overflow-x-auto">
-              <table className="w-full">
-
-                <thead className="bg-zinc-900">
+              <table className="w-full min-w-[650px]">
+                <thead className="bg-[#451421] text-[#e7bd68]">
                   <tr>
                     <th className="text-left p-4">Table</th>
                     <th className="text-left p-4">Customer</th>
@@ -728,9 +711,9 @@ function AdminDashboard() {
                   {analytics.recent.map((order) => (
                     <tr
                       key={order.id}
-                      className="border-t border-zinc-800"
+                      className="border-t border-[#713044]/60 hover:bg-[#451421]/60 transition-colors"
                     >
-                      <td className="p-4">
+                      <td className="p-4 font-semibold">
                         #{order.table}
                       </td>
 
@@ -738,16 +721,16 @@ function AdminDashboard() {
                         {order.customerName}
                       </td>
 
-                      <td className="p-4">
+                      <td className="p-4 font-bold text-[#e7bd68]">
                         ₹{order.total}
                       </td>
 
                       <td className="p-4">
                         <span
-                          className={`px-3 py-1 rounded-full text-sm font-semibold ${
+                          className={`px-3 py-1 rounded-full text-sm font-semibold border ${
                             order.paymentStatus === "Paid"
-                              ? "bg-green-600"
-                              : "bg-red-600"
+                              ? "bg-green-500/10 text-green-300 border-green-500/30"
+                              : "bg-red-500/10 text-red-300 border-red-500/30"
                           }`}
                         >
                           {order.paymentStatus === "Paid"
@@ -758,14 +741,14 @@ function AdminDashboard() {
 
                       <td className="p-4">
                         <span
-                          className={`px-3 py-1 rounded-full text-sm font-semibold ${
+                          className={`px-3 py-1 rounded-full text-sm font-semibold border ${
                             order.status === "Pending"
-                              ? "bg-yellow-600"
+                              ? "bg-amber-500/10 text-amber-300 border-amber-500/30"
                               : order.status === "Preparing"
-                              ? "bg-orange-600"
+                              ? "bg-orange-500/10 text-orange-300 border-orange-500/30"
                               : order.status === "Ready"
-                              ? "bg-green-600"
-                              : "bg-purple-600"
+                              ? "bg-green-500/10 text-green-300 border-green-500/30"
+                              : "bg-purple-500/10 text-purple-300 border-purple-500/30"
                           }`}
                         >
                           {order.status === "Completed"
@@ -780,20 +763,19 @@ function AdminDashboard() {
                     <tr>
                       <td
                         colSpan={5}
-                        className="text-center p-8 text-gray-400"
+                        className="text-center p-8 text-[#c8aeb4]"
                       >
                         No orders yet.
                       </td>
                     </tr>
                   )}
                 </tbody>
-
               </table>
             </div>
           </div>
-        </div>
+        </section>
 
-      </ChristmasTheme>
+      </div>
     </AdminLayout>
   );
 }
