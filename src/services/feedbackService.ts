@@ -35,6 +35,10 @@ export const feedbackService = {
       throw new Error("Rating must be between 1 and 5 stars.");
     }
 
+    if (feedback.comment.length > 1000) {
+      throw new Error("Feedback cannot exceed 1000 characters.");
+    }
+
     const feedbackRef = doc(
       customerFeedbackCollection,
       feedback.orderId
@@ -42,6 +46,7 @@ export const feedbackService = {
 
     await setDoc(feedbackRef, {
       ...feedback,
+      id: feedback.orderId,
       status: "New",
     });
   },
