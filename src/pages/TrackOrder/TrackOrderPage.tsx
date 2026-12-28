@@ -4,34 +4,16 @@ import {
   useRef,
   useState,
 } from "react";
-
 import {
   useNavigate,
   useParams,
 } from "react-router-dom";
-
-import {
-  QRCodeSVG,
-} from "qrcode.react";
-
-import {
-  orderService,
-} from "../../services/orderService";
-
-import type {
-  Order,
-} from "../../types/order";
-
-// =========================================
-// RESTAURANT UPI
-// =========================================
+import { QRCodeSVG } from "qrcode.react";
+import { orderService } from "../../services/orderService";
+import type { Order } from "../../types/order";
 
 const RESTAURANT_UPI_ID = "Q119977566@ybl";
 const RESTAURANT_NAME = "REDDY'S KITCHEN";
-
-// =========================================
-// TRACK ORDER PAGE
-// =========================================
 
 function TrackOrderPage() {
   const { orderId } = useParams();
@@ -41,16 +23,7 @@ function TrackOrderPage() {
   const [upiError, setUpiError] = useState("");
   const [showQR, setShowQR] = useState(false);
 
-  // =========================================
-  // TRACKING
-  // =========================================
-
   const previousTrackingStatusRef = useRef<string | null>(null);
-
-  // =========================================
-  // READY SOUND
-  // =========================================
-
   const notificationAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const playReadySound = () => {
@@ -58,7 +31,6 @@ function TrackOrderPage() {
       notificationAudioRef.current = new Audio(
         "/sounds/order-received.mp3"
       );
-
       notificationAudioRef.current.volume = 1;
       notificationAudioRef.current.loop = false;
     }
@@ -67,10 +39,7 @@ function TrackOrderPage() {
     audio.currentTime = 0;
 
     audio.play().catch((error) => {
-      console.log(
-        "Ready notification sound could not play:",
-        error
-      );
+      console.log("Ready notification sound could not play:", error);
     });
   };
 
@@ -81,10 +50,6 @@ function TrackOrderPage() {
     notificationAudioRef.current.currentTime = 0;
   };
 
-  // =========================================
-  // LIVE ORDER
-  // =========================================
-
   useEffect(() => {
     if (!orderId) return;
 
@@ -92,22 +57,11 @@ function TrackOrderPage() {
 
     const unsubscribe = orderService.subscribeToOrder(
       orderId,
-      (data) => {
-        setOrder(data);
-      }
+      (data) => setOrder(data)
     );
 
     return () => unsubscribe();
   }, [orderId]);
-
-  // =========================================
-  // DO NOT CLEAR ACTIVE ORDER WHEN KITCHEN
-  // MARKS IT COMPLETED
-  // =========================================
-
-  // =========================================
-  // CLEAR ACTIVE ORDER AFTER PAYMENT
-  // =========================================
 
   useEffect(() => {
     if (!order) return;
@@ -117,16 +71,11 @@ function TrackOrderPage() {
       order.paymentStatus === "Paid"
     ) {
       localStorage.removeItem("activeOrderId");
-
       localStorage.removeItem(
         `activeOrderId_table_${order.table}`
       );
     }
   }, [order]);
-
-  // =========================================
-  // TRACKING STATUS
-  // =========================================
 
   const trackingStatus =
     !order
@@ -145,10 +94,6 @@ function TrackOrderPage() {
               : "Ready"
           : order.status;
 
-  // =========================================
-  // KITCHEN ACCEPTANCE
-  // =========================================
-
   const kitchenHasAccepted =
     !!order &&
     (
@@ -162,10 +107,6 @@ function TrackOrderPage() {
     !!order?.batches?.some(
       (batch) => batch.status === "Pending"
     );
-
-  // =========================================
-  // READY NOTIFICATION
-  // =========================================
 
   useEffect(() => {
     if (!trackingStatus) return;
@@ -181,19 +122,9 @@ function TrackOrderPage() {
     previousTrackingStatusRef.current = trackingStatus;
   }, [trackingStatus]);
 
-  // =========================================
-  // STOP AUDIO
-  // =========================================
-
   useEffect(() => {
-    return () => {
-      stopReadySound();
-    };
+    return () => stopReadySound();
   }, []);
-
-  // =========================================
-  // UPI PAYMENT DATA
-  // =========================================
 
   const getUPIPaymentUrl = () => {
     if (!order) return "";
@@ -212,10 +143,6 @@ function TrackOrderPage() {
       `&tn=${encodeURIComponent(transactionNote)}`
     );
   };
-
-  // =========================================
-  // PAY WITH ANY UPI APP
-  // =========================================
 
   const handleUPIPayment = () => {
     if (!order) return;
@@ -241,10 +168,6 @@ function TrackOrderPage() {
     window.location.href = upiUrl;
   };
 
-  // =========================================
-  // SHOW QR
-  // =========================================
-
   const handleShowQR = () => {
     if (!order) return;
 
@@ -252,27 +175,22 @@ function TrackOrderPage() {
     setShowQR(true);
   };
 
-  // =========================================
-  // UPI QR VALUE
-  // =========================================
-
   const upiQRValue = order ? getUPIPaymentUrl() : "";
-
-  // =========================================
-  // LOADING
-  // =========================================
 
   if (!order) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center">
+      <div className="min-h-screen bg-[#250910] text-[#fff3e5] flex items-center justify-center px-5">
         <div className="text-center">
-          <div className="text-5xl mb-5">🍳</div>
+          <div className="relative h-16 w-16 mx-auto mb-5">
+            <div className="absolute inset-0 rounded-full border-4 border-[#713044]" />
+            <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-[#e7bd68] border-r-[#c8102e] animate-spin" />
+          </div>
 
           <h1 className="text-2xl font-bold">
             Loading Order...
           </h1>
 
-          <p className="text-gray-500 mt-2">
+          <p className="text-[#c8aeb4] mt-2">
             Please wait while we find your order.
           </p>
         </div>
@@ -280,107 +198,164 @@ function TrackOrderPage() {
     );
   }
 
-  // =========================================
-  // STATUS COLOR
-  // =========================================
-
   const getColor = () => {
     switch (trackingStatus) {
       case "Pending":
-        return "text-yellow-400";
-
+        return "text-amber-400";
       case "Preparing":
-        return "text-blue-400";
-
+        return "text-blue-300";
       case "Ready":
         return "text-green-400";
-
       case "Completed":
-        return "text-gray-400";
-
+        return "text-[#e7bd68]";
       default:
-        return "text-white";
+        return "text-[#fff3e5]";
     }
   };
-
-  // =========================================
-  // PAYMENT PENDING
-  // =========================================
 
   const paymentPending =
     order.status === "Completed" &&
     order.paymentStatus !== "Paid";
 
-  // =========================================
-  // UI
-  // =========================================
+  const progressWidth =
+    trackingStatus === "Pending"
+      ? "0%"
+      : trackingStatus === "Preparing"
+        ? "28%"
+        : trackingStatus === "Ready"
+          ? "62%"
+          : trackingStatus === "Completed"
+            ? "84%"
+            : "0%";
+
+  const stages = [
+    {
+      name: "Pending",
+      color: "bg-amber-400",
+      active: [
+        "Pending",
+        "Preparing",
+        "Ready",
+        "Completed",
+      ].includes(trackingStatus || ""),
+    },
+    {
+      name: "Preparing",
+      color: "bg-blue-400",
+      active: [
+        "Preparing",
+        "Ready",
+        "Completed",
+      ].includes(trackingStatus || ""),
+    },
+    {
+      name: "Ready",
+      color: "bg-green-400",
+      active: [
+        "Ready",
+        "Completed",
+      ].includes(trackingStatus || ""),
+    },
+    {
+      name: "Completed",
+      color: "bg-[#e7bd68]",
+      active: trackingStatus === "Completed",
+    },
+  ];
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white flex flex-col items-center px-5 py-10">
+    <div className="min-h-screen bg-gradient-to-b from-[#250910] via-[#300c17] to-[#1b070d] text-[#fff3e5] flex flex-col items-center px-4 sm:px-5 py-8 sm:py-10">
 
       {/* HEADER */}
 
-      <h1 className="text-5xl font-bold text-red-600 text-center">
-        REDDY'S KITCHEN
-      </h1>
+      <div className="text-center">
+        <div className="flex items-center justify-center gap-3 mb-3">
+          <span className="h-px w-8 bg-gradient-to-r from-transparent to-amber-400" />
+          <span className="text-amber-300 text-[10px] sm:text-xs tracking-[0.3em] uppercase font-semibold">
+            Fresh • Hygienic • Delicious
+          </span>
+          <span className="h-px w-8 bg-gradient-to-l from-transparent to-amber-400" />
+        </div>
 
-      <p className="text-gray-400 mt-3 text-center">
-        Live Order Tracking
-      </p>
+        <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-red-100 via-red-300 to-red-500">
+          REDDY'S KITCHEN
+        </h1>
+
+        <p className="text-[#c8aeb4] mt-3 text-sm sm:text-base">
+          Live Order Tracking
+        </p>
+      </div>
 
       {/* ORDER CARD */}
 
-      <div className="bg-zinc-900 rounded-3xl mt-10 p-8 w-full max-w-2xl border border-zinc-800">
+      <div className="bg-[#35101a] rounded-3xl mt-8 sm:mt-10 p-5 sm:p-8 w-full max-w-2xl border border-[#713044] shadow-2xl shadow-black/30">
 
         {/* TABLE */}
 
-        <h2 className="text-3xl font-bold">
-          Table {order.table}
-        </h2>
+        <div className="flex justify-between items-center gap-3">
+          <div>
+            <p className="text-[#c8aeb4] text-xs uppercase tracking-widest">
+              Your order
+            </p>
+            <h2 className="text-3xl font-black mt-1">
+              Table {order.table}
+            </h2>
+          </div>
+
+          <div className="bg-[#650d1c] border border-[#e7bd68]/30 rounded-xl px-3 py-2 text-center">
+            <span className="block text-[#e7bd68] text-xs font-semibold">
+              ORDER
+            </span>
+            <span className="text-sm font-bold text-white">
+              #{order.id.slice(-6)}
+            </span>
+          </div>
+        </div>
 
         {/* CUSTOMER */}
 
-        <p className="mt-4 text-xl">
+        <p className="mt-5 text-base sm:text-lg text-[#c8aeb4]">
           Customer:{" "}
-          <span className="text-yellow-400">
+          <span className="text-[#e7bd68] font-semibold">
             {order.customerName}
           </span>
         </p>
 
         {/* CURRENT STATUS */}
 
-        <div className="mt-10">
-          <h3 className="text-xl text-gray-400">
+        <div className="mt-8 bg-[#250910] border border-[#713044] rounded-2xl p-5">
+          <p className="text-sm text-[#c8aeb4] uppercase tracking-widest font-semibold">
             Current Status
-          </h3>
+          </p>
 
-          <h1
-            className={`text-6xl font-bold mt-3 ${getColor()}`}
-          >
+          <h1 className={`text-4xl sm:text-5xl font-black mt-3 ${getColor()}`}>
             {trackingStatus}
           </h1>
+
+          <p className="text-[#c8aeb4] text-xs mt-3">
+            Your order status updates automatically.
+          </p>
         </div>
 
-        {/* KITCHEN ACCEPTANCE CONFIRMATION */}
+        {/* KITCHEN ACCEPTANCE */}
 
         {kitchenHasAccepted && (
-          <div className="mt-6 bg-green-950/40 border border-green-700 rounded-2xl p-5">
-
+          <div className="mt-6 bg-green-950/40 border border-green-700/60 rounded-2xl p-5">
             <p className="text-green-400 text-lg sm:text-xl font-bold">
-              ✅ Order accepted by Reddy's Kitchen
+              ✓ Order accepted by Reddy's Kitchen
             </p>
 
-            <p className="text-gray-200 mt-2">
+            <p className="text-green-100/90 mt-2 text-sm sm:text-base">
               Our kitchen has accepted your order and is preparing your food now.
             </p>
 
             {hasPendingBatches && (
-              <p className="text-yellow-300 text-sm mt-3">
+              <p className="text-amber-300 text-sm mt-3">
                 Some additional items are still waiting for kitchen acceptance.
               </p>
             )}
 
-            <p className="text-gray-500 text-xs mt-3">
+            <p className="text-green-200/60 text-xs mt-3">
               Your order status updates automatically.
             </p>
           </div>
@@ -389,23 +364,20 @@ function TrackOrderPage() {
         {/* PAYMENT PENDING */}
 
         {paymentPending && (
-          <div className="mt-8 bg-yellow-950/30 border border-yellow-700 rounded-xl p-5">
-
-            <p className="text-yellow-400 text-xl font-bold">
+          <div className="mt-8 bg-[#451421] border border-amber-500/40 rounded-2xl p-5">
+            <p className="text-amber-300 text-xl font-bold">
               💳 Payment Pending
             </p>
 
-            <p className="text-gray-400 mt-2">
-              Your order has been served.
-              Please complete your payment.
+            <p className="text-[#c8aeb4] mt-2">
+              Your order has been served. Please complete your payment.
             </p>
 
             <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-
               <button
                 type="button"
                 onClick={handleUPIPayment}
-                className="bg-green-600 hover:bg-green-700 active:bg-green-800 text-white px-4 py-4 rounded-xl font-bold transition"
+                className="bg-gradient-to-r from-green-700 to-green-600 hover:from-green-600 hover:to-green-500 text-white px-4 py-4 rounded-xl font-bold transition active:scale-[0.98]"
               >
                 💳 Pay with any UPI app
               </button>
@@ -413,7 +385,7 @@ function TrackOrderPage() {
               <button
                 type="button"
                 onClick={handleShowQR}
-                className="bg-zinc-800 hover:bg-zinc-700 active:bg-zinc-600 border border-zinc-600 text-white px-4 py-4 rounded-xl font-bold transition"
+                className="bg-[#250910] hover:bg-[#650d1c] border border-[#713044] text-[#fff3e5] px-4 py-4 rounded-xl font-bold transition active:scale-[0.98]"
               >
                 📷 Show UPI QR
               </button>
@@ -423,7 +395,6 @@ function TrackOrderPage() {
 
             {showQR && (
               <div className="mt-6 bg-white rounded-2xl p-6 text-center">
-
                 <p className="text-zinc-900 font-bold text-xl">
                   Scan to Pay
                 </p>
@@ -456,7 +427,7 @@ function TrackOrderPage() {
             {/* CASH */}
 
             <div className="mt-4">
-              <div className="inline-flex bg-green-600/20 border border-green-700 text-green-400 px-4 py-2 rounded-xl font-semibold">
+              <div className="inline-flex bg-green-600/10 border border-green-700/60 text-green-400 px-4 py-2 rounded-xl font-semibold text-sm">
                 💵 Cash available at counter
               </div>
             </div>
@@ -464,19 +435,19 @@ function TrackOrderPage() {
             {/* ERROR */}
 
             {upiError && (
-              <div className="mt-4 bg-red-950/40 border border-red-800 text-red-300 rounded-xl p-3 text-sm">
+              <div className="mt-4 bg-red-950/50 border border-red-700 text-red-300 rounded-xl p-3 text-sm">
                 {upiError}
               </div>
             )}
 
             {/* AMOUNT */}
 
-            <div className="mt-5">
-              <p className="text-sm text-gray-500">
+            <div className="mt-5 border-t border-[#713044] pt-4">
+              <p className="text-sm text-[#c8aeb4]">
                 Amount Due
               </p>
 
-              <p className="text-3xl font-bold text-yellow-400">
+              <p className="text-3xl font-black text-[#e7bd68]">
                 ₹{order.total}
               </p>
             </div>
@@ -486,20 +457,19 @@ function TrackOrderPage() {
         {/* PAYMENT COMPLETED */}
 
         {order.paymentStatus === "Paid" && (
-          <div className="mt-8 bg-green-900/30 border border-green-700 rounded-xl p-5">
-
+          <div className="mt-8 bg-green-950/40 border border-green-700/60 rounded-xl p-5">
             <p className="text-green-400 text-xl font-bold">
-              ✅ Payment Completed
+              ✓ Payment Completed
             </p>
 
-            <p className="text-gray-400 mt-2">
+            <p className="text-[#c8aeb4] mt-2">
               Payment received successfully.
             </p>
 
             {order.paymentMethod && (
-              <p className="text-sm text-gray-500 mt-2">
+              <p className="text-sm text-[#c8aeb4] mt-2">
                 Payment method:{" "}
-                <span className="text-white font-semibold">
+                <span className="text-[#fff3e5] font-semibold">
                   {order.paymentMethod}
                 </span>
               </p>
@@ -509,135 +479,38 @@ function TrackOrderPage() {
 
         {/* STATUS PROGRESS */}
 
-        <div className="mt-8">
+        <div className="mt-9">
+          <div className="grid grid-cols-4 gap-1">
+            {stages.map((stage) => (
+              <div key={stage.name} className="text-center">
+                <div className="flex justify-center mb-2">
+                  <div
+                    className={`w-3.5 h-3.5 rounded-full ${
+                      stage.active
+                        ? stage.color
+                        : "bg-[#713044]"
+                    }`}
+                  />
+                </div>
 
-          <div className="grid grid-cols-4 gap-2">
-
-            {/* PENDING */}
-
-            <div className="text-center">
-              <p
-                className={`text-xs sm:text-sm font-bold ${
-                  trackingStatus === "Pending" ||
-                  trackingStatus === "Preparing" ||
-                  trackingStatus === "Ready" ||
-                  trackingStatus === "Completed"
-                    ? "text-yellow-400"
-                    : "text-gray-600"
-                }`}
-              >
-                Pending
-              </p>
-            </div>
-
-            {/* PREPARING */}
-
-            <div className="text-center">
-              <p
-                className={`text-xs sm:text-sm font-bold ${
-                  trackingStatus === "Preparing" ||
-                  trackingStatus === "Ready" ||
-                  trackingStatus === "Completed"
-                    ? "text-blue-400"
-                    : "text-gray-600"
-                }`}
-              >
-                Preparing
-              </p>
-            </div>
-
-            {/* READY */}
-
-            <div className="text-center">
-              <p
-                className={`text-xs sm:text-sm font-bold ${
-                  trackingStatus === "Ready" ||
-                  trackingStatus === "Completed"
-                    ? "text-green-400"
-                    : "text-gray-600"
-                }`}
-              >
-                Ready
-              </p>
-            </div>
-
-            {/* COMPLETED */}
-
-            <div className="text-center">
-              <p
-                className={`text-xs sm:text-sm font-bold ${
-                  trackingStatus === "Completed"
-                    ? "text-gray-300"
-                    : "text-gray-600"
-                }`}
-              >
-                Completed
-              </p>
-            </div>
+                <p
+                  className={`text-[10px] sm:text-sm font-bold ${
+                    stage.active
+                      ? "text-[#fff3e5]"
+                      : "text-[#a98b94]"
+                  }`}
+                >
+                  {stage.name}
+                </p>
+              </div>
+            ))}
           </div>
 
-          {/* PROGRESS BAR */}
-
-          <div className="relative mt-3 px-[8%]">
-
-            <div className="h-2 bg-zinc-800 rounded-full w-full" />
-
-            <div
-              className="absolute left-[8%] top-0 h-2 rounded-full transition-all duration-700"
-              style={{
-                width:
-                  trackingStatus === "Pending"
-                    ? "0%"
-                    : trackingStatus === "Preparing"
-                      ? "28%"
-                      : trackingStatus === "Ready"
-                        ? "62%"
-                        : trackingStatus === "Completed"
-                          ? "84%"
-                          : "0%",
-              }}
-            />
-
-            {/* PROGRESS DOTS */}
-
-            <div className="absolute inset-x-[8%] top-1/2 -translate-y-1/2 flex justify-between">
-
+          <div className="relative mt-3 mx-[8%]">
+            <div className="h-2 bg-[#250910] border border-[#713044] rounded-full w-full overflow-hidden">
               <div
-                className={`w-4 h-4 rounded-full border-2 border-zinc-950 transition-all duration-500 ${
-                  trackingStatus === "Pending" ||
-                  trackingStatus === "Preparing" ||
-                  trackingStatus === "Ready" ||
-                  trackingStatus === "Completed"
-                    ? "bg-yellow-400"
-                    : "bg-zinc-700"
-                }`}
-              />
-
-              <div
-                className={`w-4 h-4 rounded-full border-2 border-zinc-950 transition-all duration-500 ${
-                  trackingStatus === "Preparing" ||
-                  trackingStatus === "Ready" ||
-                  trackingStatus === "Completed"
-                    ? "bg-blue-400"
-                    : "bg-zinc-700"
-                }`}
-              />
-
-              <div
-                className={`w-4 h-4 rounded-full border-2 border-zinc-950 transition-all duration-500 ${
-                  trackingStatus === "Ready" ||
-                  trackingStatus === "Completed"
-                    ? "bg-green-400"
-                    : "bg-zinc-700"
-                }`}
-              />
-
-              <div
-                className={`w-4 h-4 rounded-full border-2 border-zinc-950 transition-all duration-500 ${
-                  trackingStatus === "Completed"
-                    ? "bg-gray-300"
-                    : "bg-zinc-700"
-                }`}
+                className="h-full rounded-full bg-gradient-to-r from-[#a5102b] via-[#c8102e] to-[#e7bd68] transition-all duration-700"
+                style={{ width: progressWidth }}
               />
             </div>
           </div>
@@ -646,8 +519,7 @@ function TrackOrderPage() {
         {/* ORDERED ITEMS */}
 
         <div className="mt-10">
-
-          <h3 className="text-2xl font-bold mb-5">
+          <h3 className="text-xl sm:text-2xl font-bold mb-5">
             Ordered Items
           </h3>
 
@@ -655,13 +527,13 @@ function TrackOrderPage() {
             {order.items.map((item) => (
               <div
                 key={item.id}
-                className="flex justify-between py-2 border-b border-zinc-800"
+                className="flex justify-between gap-3 py-3 border-b border-[#713044]/60"
               >
-                <span>
+                <span className="text-[#fff3e5] text-sm sm:text-base">
                   {item.name} × {item.quantity}
                 </span>
 
-                <span>
+                <span className="text-[#e7bd68] font-semibold whitespace-nowrap">
                   ₹{item.price * item.quantity}
                 </span>
               </div>
@@ -671,13 +543,12 @@ function TrackOrderPage() {
 
         {/* TOTAL */}
 
-        <div className="border-t border-zinc-700 mt-8 pt-6 flex justify-between">
-
-          <span className="text-2xl font-bold">
+        <div className="border-t border-[#713044] mt-7 pt-6 flex justify-between items-center">
+          <span className="text-xl sm:text-2xl font-bold">
             Total
           </span>
 
-          <span className="text-2xl font-bold text-yellow-400">
+          <span className="text-2xl sm:text-3xl font-black text-[#e7bd68]">
             ₹{order.total}
           </span>
         </div>
@@ -685,13 +556,12 @@ function TrackOrderPage() {
         {/* COMPLETED MESSAGE */}
 
         {trackingStatus === "Completed" && (
-          <div className="mt-8 bg-green-900/30 border border-green-700 rounded-xl p-5 text-center">
-
+          <div className="mt-8 bg-green-950/40 border border-green-700/60 rounded-xl p-5 text-center">
             <p className="text-green-400 text-xl font-bold">
               🎉 Order Completed!
             </p>
 
-            <p className="text-gray-400 mt-2">
+            <p className="text-[#c8aeb4] mt-2">
               Thank you for dining with REDDY'S KITCHEN.
             </p>
           </div>
@@ -703,9 +573,9 @@ function TrackOrderPage() {
       <button
         type="button"
         onClick={() => navigate("/")}
-        className="mt-10 bg-red-600 hover:bg-red-700 px-8 py-4 rounded-xl font-bold transition"
+        className="mt-8 bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-red-500 text-white px-8 py-4 rounded-xl font-bold border border-red-400/20 shadow-lg shadow-red-950/40 transition active:scale-[0.98]"
       >
-        Back Home
+        ← Back Home
       </button>
     </div>
   );
