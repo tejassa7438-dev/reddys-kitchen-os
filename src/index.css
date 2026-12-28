@@ -1,4 +1,28 @@
+
 @import "tailwindcss";
+
+/* =========================================
+   REDDY'S KITCHEN OS — ROYAL RED THEME
+========================================= */
+
+:root {
+  color-scheme: dark;
+
+  --rk-red: #c8102e;
+  --rk-red-bright: #e11d3f;
+  --rk-red-deep: #650d1c;
+
+  --rk-burgundy: #250910;
+  --rk-surface: #35101a;
+  --rk-surface-raised: #451421;
+  --rk-border: #713044;
+
+  --rk-gold: #e7bd68;
+  --rk-cream: #fff3e5;
+  --rk-muted: #c8aeb4;
+}
+
+/* BASE */
 
 html,
 body,
@@ -9,12 +33,189 @@ body,
   min-height: 100%;
 }
 
+html {
+  background: #17060b;
+}
+
 body {
-  background: #09090b;
-  color: white;
-  font-family: Inter, sans-serif;
+  background:
+    radial-gradient(
+      ellipse at 50% -20%,
+      rgba(150, 20, 48, .22),
+      transparent 55%
+    ),
+    linear-gradient(
+      145deg,
+      #17060b 0%,
+      #21080f 52%,
+      #14060a 100%
+    );
+
+  color: var(--rk-cream);
+
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+
+  -webkit-font-smoothing: antialiased;
 }
 
 * {
   box-sizing: border-box;
+}
+
+/* BACKGROUNDS */
+
+.bg-black,
+.bg-zinc-950 {
+  background-color: #1b070d !important;
+}
+
+.bg-zinc-900 {
+  background-color: var(--rk-surface) !important;
+}
+
+.bg-zinc-800 {
+  background-color: var(--rk-surface-raised) !important;
+}
+
+.bg-zinc-700 {
+  background-color: #5a2635 !important;
+}
+
+/* BORDERS */
+
+.border-zinc-900,
+.border-zinc-800 {
+  border-color: #54202f !important;
+}
+
+.border-zinc-700,
+.border-zinc-600 {
+  border-color: var(--rk-border) !important;
+}
+
+/* TEXT */
+
+.text-red-600,
+.text-red-500 {
+  color: #ff647d !important;
+}
+
+.text-red-400 {
+  color: #ff8294 !important;
+}
+
+.text-yellow-400,
+.text-yellow-300 {
+  color: var(--rk-gold) !important;
+}
+
+.text-gray-500,
+.text-gray-400 {
+  color: var(--rk-muted) !important;
+}
+
+.text-gray-300 {
+  color: #e5cfd3 !important;
+}
+
+/* PRIMARY BUTTONS */
+
+.bg-red-600,
+.bg-red-500 {
+  background-color: var(--rk-red) !important;
+}
+
+.bg-red-700 {
+  background-color: #a30d28 !important;
+}
+
+.hover\:bg-red-700:hover,
+.hover\:bg-red-600:hover {
+  background-color: #a30d28 !important;
+}
+
+.hover\:text-red-400:hover {
+  color: #ff9aaa !important;
+}
+
+/* INTERACTIONS */
+
+button,
+[role="button"],
+a[class*="bg-red-"] {
+  transition:
+    background-color .18s ease,
+    border-color .18s ease,
+    box-shadow .18s ease,
+    transform .18s ease;
+}
+
+button[class*="bg-red-"],
+a[class*="bg-red-"] {
+  border: 1px solid rgba(255, 190, 198, .18);
+  box-shadow: 0 5px 16px rgba(120, 0, 28, .18);
+}
+
+button[class*="bg-red-"]:active,
+a[class*="bg-red-"]:active {
+  transform: translateY(1px);
+}
+
+/* INPUTS */
+
+input,
+select,
+textarea {
+  accent-color: var(--rk-red-bright);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: #e45a70 !important;
+  outline-color: rgba(225, 29, 63, .28);
+}
+
+::selection {
+  background: rgba(200, 16, 46, .42);
+  color: white;
+}
+
+/* ADMIN PANELS */
+
+.grid > [class*="bg-zinc-900"],
+[class*="rounded-2xl"][class*="bg-zinc-900"],
+[class*="rounded-xl"][class*="bg-zinc-900"] {
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .14);
+}
+
+/* KITCHEN STATUS COLORS */
+
+.bg-green-600,
+.bg-green-500,
+.bg-emerald-600 {
+  background-color: #16834c !important;
+}
+
+.bg-yellow-600,
+.bg-amber-500 {
+  background-color: #a96b12 !important;
+}
+
+/* PRINTER SAFETY */
+
+@media print {
+  body,
+  html,
+  #root {
+    background: #fff !important;
+    color: #000 !important;
+  }
 }
