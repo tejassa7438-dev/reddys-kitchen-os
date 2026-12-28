@@ -10,6 +10,15 @@ export interface MenuItem {
   displayOrder: number;
   createdAt: string;
   updatedAt: string;
+
+  // Optional so older Firestore menu items remain compatible.
+  timeScheduleEnabled?: boolean;
+  startTime?: string;
+  endTime?: string;
+
+  dateScheduleEnabled?: boolean;
+  startDate?: string;
+  endDate?: string;
 }
 
 export interface MenuFormData {
@@ -20,4 +29,12 @@ export interface MenuFormData {
   image: string;
   available: boolean;
   featured: boolean;
+
+  timeScheduleEnabled: boolean;
+  startTime: string;
+  endTime: string;
+
+  dateScheduleEnabled: boolean;
+  startDate: string;
+  endDate: string;
 }
