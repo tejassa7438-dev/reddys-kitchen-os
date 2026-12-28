@@ -29,18 +29,10 @@ const initialForm: MenuFormData = {
 };
 
 function MenuManagement() {
-  // =========================================
-  // MENU STATE
-  // =========================================
-
   const [items, setItems] = useState<MenuItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
-
-  // =========================================
-  // EDIT ITEM STATE
-  // =========================================
 
   const [editingItem, setEditingItem] =
     useState<MenuItem | null>(null);
@@ -50,19 +42,9 @@ function MenuManagement() {
 
   const [saving, setSaving] = useState(false);
 
-  // =========================================
-  // CATEGORY STATE
-  // =========================================
-
-  const [categoryName, setCategoryName] =
-    useState("");
-
+  const [categoryName, setCategoryName] = useState("");
   const [managedCategories, setManagedCategories] =
     useState<string[]>([]);
-
-  // =========================================
-  // LOAD MENU + CATEGORIES
-  // =========================================
 
   useEffect(() => {
     let categoriesSynced = false;
@@ -75,14 +57,13 @@ function MenuManagement() {
         if (!categoriesSynced) {
           categoriesSynced = true;
 
-          const existingCategories =
-            Array.from(
-              new Set(
-                data
-                  .map((item) => item.category.trim())
-                  .filter((value) => value.length > 0)
-              )
-            );
+          const existingCategories = Array.from(
+            new Set(
+              data
+                .map((item) => item.category.trim())
+                .filter((value) => value.length > 0)
+            )
+          );
 
           for (const existingCategory of existingCategories) {
             try {
@@ -110,10 +91,6 @@ function MenuManagement() {
       unsubscribeCategories();
     };
   }, []);
-
-  // =========================================
-  // LOAD ITEM INTO EDIT FORM
-  // =========================================
 
   useEffect(() => {
     if (editingItem) {
@@ -149,15 +126,10 @@ function MenuManagement() {
     }
   }, [editingItem]);
 
-  // =========================================
-  // COMBINE CATEGORIES
-  // =========================================
-
   const categories = useMemo(() => {
-    const itemCategories =
-      items
-        .map((item) => item.category.trim())
-        .filter((value) => value.length > 0);
+    const itemCategories = items
+      .map((item) => item.category.trim())
+      .filter((value) => value.length > 0);
 
     const combined = [
       ...managedCategories,
@@ -179,16 +151,11 @@ function MenuManagement() {
     return ["All", ...uniqueCategories];
   }, [items, managedCategories]);
 
-  // =========================================
-  // FILTER ITEMS
-  // =========================================
-
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
-      const matchesSearch =
-        item.name
-          .toLowerCase()
-          .includes(search.toLowerCase());
+      const matchesSearch = item.name
+        .toLowerCase()
+        .includes(search.toLowerCase());
 
       const matchesCategory =
         category === "All" ||
@@ -198,18 +165,10 @@ function MenuManagement() {
     });
   }, [items, search, category]);
 
-  // =========================================
-  // RESET FORM
-  // =========================================
-
   const resetForm = () => {
     setEditingItem(null);
     setForm({ ...initialForm });
   };
-
-  // =========================================
-  // ADD CATEGORY
-  // =========================================
 
   const addCategory = async () => {
     const cleanName = categoryName.trim();
@@ -219,12 +178,11 @@ function MenuManagement() {
       return;
     }
 
-    const alreadyExists =
-      categories.some(
-        (cat) =>
-          cat !== "All" &&
-          cat.toLowerCase() === cleanName.toLowerCase()
-      );
+    const alreadyExists = categories.some(
+      (cat) =>
+        cat !== "All" &&
+        cat.toLowerCase() === cleanName.toLowerCase()
+    );
 
     if (alreadyExists) {
       toast.error("Category already exists");
@@ -242,23 +200,16 @@ function MenuManagement() {
     }
   };
 
-  // =========================================
-  // DELETE CATEGORY
-  // =========================================
-
   const deleteCategory = async (
     categoryToDelete: string
   ) => {
-    if (categoryToDelete === "All") {
-      return;
-    }
+    if (categoryToDelete === "All") return;
 
-    const itemsUsingCategory =
-      items.filter(
-        (item) =>
-          item.category.toLowerCase() ===
-          categoryToDelete.toLowerCase()
-      );
+    const itemsUsingCategory = items.filter(
+      (item) =>
+        item.category.toLowerCase() ===
+        categoryToDelete.toLowerCase()
+    );
 
     if (itemsUsingCategory.length > 0) {
       toast.error(
@@ -266,7 +217,6 @@ function MenuManagement() {
           itemsUsingCategory.length === 1 ? "" : "s"
         }. Remove or move those items first.`
       );
-
       return;
     }
 
@@ -274,9 +224,7 @@ function MenuManagement() {
       `Delete category "${categoryToDelete}"?`
     );
 
-    if (!confirmed) {
-      return;
-    }
+    if (!confirmed) return;
 
     try {
       await categoryService.deleteCategory(
@@ -301,14 +249,8 @@ function MenuManagement() {
     }
   };
 
-  // =========================================
-  // SAVE MENU ITEM
-  // =========================================
-
   const saveItem = async () => {
-    if (saving) {
-      return;
-    }
+    if (saving) return;
 
     if (!form.name.trim()) {
       toast.error("Enter item name");
@@ -328,8 +270,6 @@ function MenuManagement() {
       return;
     }
 
-    // TIME SCHEDULE VALIDATION
-
     if (
       form.timeScheduleEnabled &&
       (
@@ -338,13 +278,9 @@ function MenuManagement() {
         form.startTime === form.endTime
       )
     ) {
-      toast.error(
-        "Enter valid start and end times."
-      );
+      toast.error("Enter valid start and end times.");
       return;
     }
-
-    // DATE SCHEDULE VALIDATION
 
     if (
       form.dateScheduleEnabled &&
@@ -354,9 +290,7 @@ function MenuManagement() {
         form.startDate > form.endDate
       )
     ) {
-      toast.error(
-        "Enter valid start and end dates."
-      );
+      toast.error("Enter valid start and end dates.");
       return;
     }
 
@@ -393,14 +327,8 @@ function MenuManagement() {
     }
   };
 
-  // =========================================
-  // DELETE MENU ITEM
-  // =========================================
-
   const deleteItem = async (id: string) => {
-    if (!window.confirm("Delete this item?")) {
-      return;
-    }
+    if (!window.confirm("Delete this item?")) return;
 
     try {
       await menuService.deleteItem(id);
@@ -411,13 +339,7 @@ function MenuManagement() {
     }
   };
 
-  // =========================================
-  // TOGGLE MANUAL AVAILABILITY
-  // =========================================
-
-  const toggleAvailability = async (
-    item: MenuItem
-  ) => {
+  const toggleAvailability = async (item: MenuItem) => {
     try {
       await menuService.toggleAvailability(
         item.id,
@@ -435,16 +357,24 @@ function MenuManagement() {
     }
   };
 
-  // =========================================
-  // LOADING
-  // =========================================
+  const panel =
+    "bg-[#35101a] border border-[#713044] rounded-2xl p-5 md:p-6 shadow-lg shadow-black/20";
+
+  const inputClass =
+    "w-full min-w-0 p-3 rounded-xl bg-[#250910] text-[#fff3e5] border border-[#713044] outline-none focus:border-[#e7bd68] focus:ring-2 focus:ring-[#e7bd68]/20 placeholder:text-[#a98b94]";
+
+  const labelClass =
+    "block text-sm font-semibold text-[#e7bd68] mb-2";
+
+  const primaryButton =
+    "bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-red-500 text-white px-5 py-3 rounded-xl font-bold border border-red-400/20 transition disabled:opacity-50 disabled:cursor-not-allowed";
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center">
+      <div className="min-h-screen bg-[#250910] text-[#fff3e5] flex items-center justify-center">
         <div className="text-center">
           <div className="text-4xl mb-4">🍽️</div>
-          <p className="text-lg font-semibold">
+          <p className="text-lg font-semibold text-[#e7bd68]">
             Loading menu...
           </p>
         </div>
@@ -452,22 +382,22 @@ function MenuManagement() {
     );
   }
 
-  // =========================================
-  // PAGE
-  // =========================================
-
   return (
-    <div className="min-h-screen bg-black text-white p-4 md:p-8">
+    <div className="min-h-screen bg-[#250910] text-[#fff3e5] p-4 md:p-8">
 
       {/* HEADER */}
 
       <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
         <div>
-          <h1 className="text-3xl md:text-4xl font-bold text-red-500">
+          <div className="text-xs font-bold tracking-[0.2em] uppercase text-[#e7bd68] mb-2">
+            Restaurant Control
+          </div>
+
+          <h1 className="text-3xl md:text-4xl font-black text-[#fff3e5]">
             Menu Management
           </h1>
 
-          <p className="text-gray-400 mt-2">
+          <p className="text-[#c8aeb4] mt-2">
             Manage dishes, availability and schedules.
           </p>
         </div>
@@ -475,7 +405,7 @@ function MenuManagement() {
         <button
           type="button"
           onClick={resetForm}
-          className="bg-red-600 hover:bg-red-700 px-5 py-3 rounded-xl font-semibold"
+          className={primaryButton}
         >
           + New Item
         </button>
@@ -483,14 +413,15 @@ function MenuManagement() {
 
       {/* CATEGORY MANAGEMENT */}
 
-      <div className="bg-zinc-900 rounded-2xl p-5 md:p-6 mb-8">
-
-        <h2 className="text-xl md:text-2xl font-bold mb-5">
-          Manage Categories
-        </h2>
+      <section className={`${panel} mb-8`}>
+        <div className="flex items-center gap-3 mb-5">
+          <div className="w-1 h-7 rounded-full bg-[#e7bd68]" />
+          <h2 className="text-xl md:text-2xl font-bold">
+            Manage Categories
+          </h2>
+        </div>
 
         <div className="flex flex-col md:flex-row gap-3">
-
           <input
             type="text"
             placeholder="New category name"
@@ -499,71 +430,70 @@ function MenuManagement() {
               setCategoryName(e.target.value)
             }
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                addCategory();
-              }
+              if (e.key === "Enter") addCategory();
             }}
-            className="flex-1 min-w-0 p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
+            className={inputClass}
           />
 
           <button
             type="button"
             onClick={addCategory}
-            className="bg-green-600 hover:bg-green-700 px-6 py-3 rounded-xl font-bold"
+            className="bg-green-700 hover:bg-green-600 text-white px-6 py-3 rounded-xl font-bold transition"
           >
             + Add Category
           </button>
-
         </div>
 
         <div className="flex flex-wrap gap-2 mt-5">
-
           {categories
             .filter((cat) => cat !== "All")
             .map((cat) => (
               <div
                 key={cat}
-                className="flex items-center gap-2 px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-full"
+                className="flex items-center gap-2 px-3 py-2 bg-[#451421] border border-[#713044] rounded-full"
               >
-                <span className="text-sm text-gray-300">
+                <span className="text-sm text-[#fff3e5]">
                   {cat}
                 </span>
 
                 <button
                   type="button"
                   onClick={() => deleteCategory(cat)}
-                  className="text-red-400 hover:text-red-300 font-bold text-lg leading-none"
+                  className="text-red-300 hover:text-red-100 font-bold text-lg leading-none"
                   title={`Delete ${cat}`}
                 >
                   ×
                 </button>
               </div>
             ))}
-
         </div>
-      </div>
+      </section>
 
       {/* MAIN GRID */}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
         {/* ADD / EDIT ITEM */}
 
-        <div className="bg-zinc-900 rounded-2xl p-5 md:p-6">
+        <section className={panel}>
+          <div className="flex items-center justify-between gap-3 mb-6">
+            <h2 className="text-2xl font-bold">
+              {editingItem ? "Edit Item" : "Add Item"}
+            </h2>
 
-          <h2 className="text-2xl font-bold mb-6">
-            {editingItem ? "Edit Item" : "Add Item"}
-          </h2>
+            {editingItem && (
+              <span className="text-xs text-[#e7bd68] bg-[#650d1c] border border-[#713044] rounded-full px-3 py-1">
+                Editing
+              </span>
+            )}
+          </div>
 
           <div className="space-y-5">
 
             {/* ITEM NAME */}
 
             <div>
-              <label className="block text-sm text-gray-300 mb-2">
-                Item name
-              </label>
-
+              <label className={labelClass}>Item name</label>
               <input
                 type="text"
                 placeholder="Item Name"
@@ -574,17 +504,14 @@ function MenuManagement() {
                     name: e.target.value,
                   })
                 }
-                className="w-full p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
+                className={inputClass}
               />
             </div>
 
             {/* CATEGORY */}
 
             <div>
-              <label className="block text-sm text-gray-300 mb-2">
-                Category
-              </label>
-
+              <label className={labelClass}>Category</label>
               <select
                 value={form.category}
                 onChange={(e) =>
@@ -593,11 +520,9 @@ function MenuManagement() {
                     category: e.target.value,
                   })
                 }
-                className="w-full p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
+                className={inputClass}
               >
-                <option value="">
-                  Select Category
-                </option>
+                <option value="">Select Category</option>
 
                 {categories
                   .filter((cat) => cat !== "All")
@@ -612,10 +537,7 @@ function MenuManagement() {
             {/* DESCRIPTION */}
 
             <div>
-              <label className="block text-sm text-gray-300 mb-2">
-                Description
-              </label>
-
+              <label className={labelClass}>Description</label>
               <textarea
                 placeholder="Description"
                 value={form.description}
@@ -626,17 +548,14 @@ function MenuManagement() {
                   })
                 }
                 rows={3}
-                className="w-full p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500 resize-y"
+                className={`${inputClass} resize-y`}
               />
             </div>
 
             {/* PRICE */}
 
             <div>
-              <label className="block text-sm text-gray-300 mb-2">
-                Price (₹)
-              </label>
-
+              <label className={labelClass}>Price (₹)</label>
               <input
                 type="number"
                 min="0"
@@ -649,17 +568,14 @@ function MenuManagement() {
                     price: Number(e.target.value),
                   })
                 }
-                className="w-full p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
+                className={inputClass}
               />
             </div>
 
             {/* IMAGE */}
 
             <div>
-              <label className="block text-sm text-gray-300 mb-2">
-                Image URL
-              </label>
-
+              <label className={labelClass}>Image URL</label>
               <input
                 type="text"
                 placeholder="Image URL"
@@ -670,14 +586,13 @@ function MenuManagement() {
                     image: e.target.value,
                   })
                 }
-                className="w-full p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
+                className={inputClass}
               />
             </div>
 
             {/* MANUAL AVAILABILITY */}
 
-            <div className="rounded-xl border border-zinc-700 bg-zinc-800 p-4">
-
+            <div className="rounded-xl border border-[#713044] bg-[#451421] p-4">
               <label className="flex items-center gap-3 font-semibold">
                 <input
                   type="checkbox"
@@ -690,21 +605,18 @@ function MenuManagement() {
                   }
                   className="h-5 w-5 accent-green-500"
                 />
-
                 Manual availability
               </label>
 
-              <p className="text-xs text-gray-400 mt-2">
+              <p className="text-xs text-[#c8aeb4] mt-2">
                 Turn this off to disable the item regardless
                 of its schedules.
               </p>
-
             </div>
 
             {/* TIME SCHEDULE */}
 
-            <div className="rounded-xl border border-blue-900 bg-zinc-800 p-4 space-y-4">
-
+            <div className="rounded-xl border border-blue-500/30 bg-[#451421] p-4 space-y-4">
               <div>
                 <label className="flex items-center gap-3 font-semibold">
                   <input
@@ -719,12 +631,10 @@ function MenuManagement() {
                     className="h-5 w-5 accent-blue-500"
                   />
 
-                  <span>
-                    Daily time schedule
-                  </span>
+                  <span>Daily time schedule</span>
                 </label>
 
-                <p className="text-xs text-gray-400 mt-2">
+                <p className="text-xs text-[#c8aeb4] mt-2">
                   Automatically enable this item during
                   the selected hours every day.
                 </p>
@@ -732,9 +642,8 @@ function MenuManagement() {
 
               {form.timeScheduleEnabled && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-
                   <div>
-                    <label className="block text-sm text-gray-300 mb-2">
+                    <label className="block text-sm text-[#c8aeb4] mb-2">
                       Start time
                     </label>
 
@@ -747,12 +656,12 @@ function MenuManagement() {
                           startTime: e.target.value,
                         })
                       }
-                      className="w-full min-w-0 p-3 rounded-lg bg-zinc-900 border border-zinc-600 text-white"
+                      className={inputClass}
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm text-gray-300 mb-2">
+                    <label className="block text-sm text-[#c8aeb4] mb-2">
                       End time
                     </label>
 
@@ -765,10 +674,9 @@ function MenuManagement() {
                           endTime: e.target.value,
                         })
                       }
-                      className="w-full min-w-0 p-3 rounded-lg bg-zinc-900 border border-zinc-600 text-white"
+                      className={inputClass}
                     />
                   </div>
-
                 </div>
               )}
 
@@ -779,13 +687,11 @@ function MenuManagement() {
                   Overnight schedules are also supported.
                 </p>
               )}
-
             </div>
 
             {/* DATE SCHEDULE */}
 
-            <div className="rounded-xl border border-purple-900 bg-zinc-800 p-4 space-y-4">
-
+            <div className="rounded-xl border border-purple-500/30 bg-[#451421] p-4 space-y-4">
               <div>
                 <label className="flex items-center gap-3 font-semibold">
                   <input
@@ -800,12 +706,10 @@ function MenuManagement() {
                     className="h-5 w-5 accent-purple-500"
                   />
 
-                  <span>
-                    Date-based schedule
-                  </span>
+                  <span>Date-based schedule</span>
                 </label>
 
-                <p className="text-xs text-gray-400 mt-2">
+                <p className="text-xs text-[#c8aeb4] mt-2">
                   Automatically enable this item only
                   during the selected date range.
                 </p>
@@ -813,9 +717,8 @@ function MenuManagement() {
 
               {form.dateScheduleEnabled && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-
                   <div>
-                    <label className="block text-sm text-gray-300 mb-2">
+                    <label className="block text-sm text-[#c8aeb4] mb-2">
                       Available from
                     </label>
 
@@ -828,12 +731,12 @@ function MenuManagement() {
                           startDate: e.target.value,
                         })
                       }
-                      className="w-full min-w-0 p-3 rounded-lg bg-zinc-900 border border-zinc-600 text-white"
+                      className={inputClass}
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm text-gray-300 mb-2">
+                    <label className="block text-sm text-[#c8aeb4] mb-2">
                       Available until
                     </label>
 
@@ -846,10 +749,9 @@ function MenuManagement() {
                           endDate: e.target.value,
                         })
                       }
-                      className="w-full min-w-0 p-3 rounded-lg bg-zinc-900 border border-zinc-600 text-white"
+                      className={inputClass}
                     />
                   </div>
-
                 </div>
               )}
 
@@ -859,12 +761,11 @@ function MenuManagement() {
                   are included.
                 </p>
               )}
-
             </div>
 
             {/* FEATURED */}
 
-            <label className="flex items-center gap-3">
+            <label className="flex items-center gap-3 font-semibold">
               <input
                 type="checkbox"
                 checked={form.featured}
@@ -886,7 +787,7 @@ function MenuManagement() {
               type="button"
               onClick={saveItem}
               disabled={saving}
-              className="w-full bg-green-600 hover:bg-green-700 disabled:bg-gray-600 py-3 rounded-xl font-bold transition"
+              className="w-full bg-green-700 hover:bg-green-600 disabled:bg-gray-600 py-3 rounded-xl font-bold transition"
             >
               {saving
                 ? "Saving..."
@@ -900,27 +801,30 @@ function MenuManagement() {
                 type="button"
                 onClick={resetForm}
                 disabled={saving}
-                className="w-full bg-zinc-700 hover:bg-zinc-600 py-3 rounded-xl font-semibold"
+                className="w-full bg-[#650d1c] hover:bg-[#8f1028] border border-[#713044] py-3 rounded-xl font-semibold"
               >
                 Cancel Editing
               </button>
             )}
-
           </div>
-        </div>
+        </section>
 
         {/* MENU ITEMS */}
 
-        <div className="lg:col-span-2 bg-zinc-900 rounded-2xl p-5 md:p-6">
-
-          <h2 className="text-2xl font-bold mb-6">
-            Menu Items
-          </h2>
+        <section className={`${panel} lg:col-span-2`}>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <div>
+              <h2 className="text-2xl font-bold">Menu Items</h2>
+              <p className="text-sm text-[#c8aeb4] mt-1">
+                {filteredItems.length} item
+                {filteredItems.length === 1 ? "" : "s"} displayed
+              </p>
+            </div>
+          </div>
 
           {/* SEARCH + CATEGORY */}
 
-          <div className="flex flex-col md:flex-row gap-4 mb-6">
-
+          <div className="flex flex-col md:flex-row gap-3 mb-6">
             <input
               type="text"
               placeholder="Search item..."
@@ -928,7 +832,7 @@ function MenuManagement() {
               onChange={(e) =>
                 setSearch(e.target.value)
               }
-              className="flex-1 min-w-0 p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
+              className={inputClass}
             />
 
             <select
@@ -936,7 +840,7 @@ function MenuManagement() {
               onChange={(e) =>
                 setCategory(e.target.value)
               }
-              className="p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
+              className={`${inputClass} md:max-w-[220px]`}
             >
               {categories.map((cat) => (
                 <option key={cat} value={cat}>
@@ -944,97 +848,94 @@ function MenuManagement() {
                 </option>
               ))}
             </select>
-
           </div>
 
           {/* MENU ITEM LIST */}
 
           {filteredItems.length === 0 ? (
-            <div className="text-center text-gray-400 py-12">
-              No menu items found.
+            <div className="text-center bg-[#451421] border border-[#713044] rounded-xl py-12 px-4">
+              <div className="text-3xl mb-3">🍽️</div>
+              <p className="text-[#fff3e5] font-semibold">
+                No menu items found.
+              </p>
+              <p className="text-sm text-[#c8aeb4] mt-1">
+                Try another search or category.
+              </p>
             </div>
           ) : (
             <div className="space-y-4">
-
               {filteredItems.map((item) => (
                 <div
                   key={item.id}
-                  className="bg-zinc-800 rounded-xl p-5 flex flex-col xl:flex-row justify-between gap-5"
+                  className="bg-[#451421] border border-[#713044]/70 rounded-xl p-4 sm:p-5 flex flex-col xl:flex-row justify-between gap-5 hover:border-[#e7bd68]/40 transition-colors"
                 >
-
                   {/* ITEM DETAILS */}
 
                   <div className="flex gap-4 min-w-0">
-
                     <img
                       src={
                         item.image ||
                         "https://placehold.co/100x100"
                       }
                       alt={item.name}
-                      className="w-20 h-20 md:w-24 md:h-24 rounded-xl object-cover shrink-0"
+                      className="w-20 h-20 md:w-24 md:h-24 rounded-xl object-cover shrink-0 border border-[#713044]"
                     />
 
                     <div className="min-w-0">
-
                       <h2 className="text-xl md:text-2xl font-bold break-words">
                         {item.name}
                       </h2>
 
-                      <p className="text-gray-400">
+                      <p className="text-[#e7bd68] text-sm mt-1">
                         {item.category}
                       </p>
 
-                      <p className="mt-2 text-sm text-gray-300">
+                      <p className="mt-2 text-sm text-[#c8aeb4]">
                         {item.description}
                       </p>
 
-                      <p className="text-yellow-400 font-bold mt-3">
+                      <p className="text-[#e7bd68] font-black mt-3 text-lg">
                         ₹{item.price}
                       </p>
 
                       {/* SCHEDULE STATUS */}
 
                       <div className="flex flex-wrap gap-2 mt-3">
-
                         {item.timeScheduleEnabled && (
-                          <span className="text-xs bg-blue-900 text-blue-200 px-2 py-1 rounded-lg">
+                          <span className="text-xs bg-blue-500/10 text-blue-300 border border-blue-500/30 px-2 py-1 rounded-lg">
                             Time: {item.startTime}–{item.endTime}
                           </span>
                         )}
 
                         {item.dateScheduleEnabled && (
-                          <span className="text-xs bg-purple-900 text-purple-200 px-2 py-1 rounded-lg">
+                          <span className="text-xs bg-purple-500/10 text-purple-300 border border-purple-500/30 px-2 py-1 rounded-lg">
                             Dates: {item.startDate} to {item.endDate}
                           </span>
                         )}
 
                         {!item.timeScheduleEnabled &&
                           !item.dateScheduleEnabled && (
-                            <span className="text-xs bg-zinc-700 text-gray-300 px-2 py-1 rounded-lg">
+                            <span className="text-xs bg-[#250910] text-[#c8aeb4] border border-[#713044] px-2 py-1 rounded-lg">
                               No schedule
                             </span>
                           )}
-
                       </div>
 
                       {item.featured && (
-                        <span className="inline-block mt-2 text-xs bg-yellow-900 text-yellow-200 px-2 py-1 rounded-lg">
-                          Featured
+                        <span className="inline-block mt-2 text-xs bg-amber-500/10 text-amber-300 border border-amber-500/30 px-2 py-1 rounded-lg">
+                          ★ Featured
                         </span>
                       )}
-
                     </div>
                   </div>
 
                   {/* ACTIONS */}
 
-                  <div className="flex flex-wrap gap-3 items-center">
-
+                  <div className="flex flex-wrap gap-2 items-center xl:justify-end">
                     <button
                       type="button"
                       onClick={() => setEditingItem(item)}
-                      className="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg"
+                      className="bg-blue-700 hover:bg-blue-600 px-4 py-3 rounded-lg font-semibold transition"
                     >
                       Edit
                     </button>
@@ -1042,7 +943,7 @@ function MenuManagement() {
                     <button
                       type="button"
                       onClick={() => deleteItem(item.id)}
-                      className="bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg"
+                      className="bg-red-800 hover:bg-red-700 px-4 py-3 rounded-lg font-semibold transition"
                     >
                       Delete
                     </button>
@@ -1050,28 +951,23 @@ function MenuManagement() {
                     <button
                       type="button"
                       onClick={() => toggleAvailability(item)}
-                      className={`px-4 py-2 rounded-lg font-semibold ${
+                      className={`px-4 py-3 rounded-lg font-semibold transition ${
                         item.available
-                          ? "bg-green-600 hover:bg-green-700"
-                          : "bg-gray-600 hover:bg-gray-700"
+                          ? "bg-green-700 hover:bg-green-600"
+                          : "bg-gray-700 hover:bg-gray-600"
                       }`}
                     >
                       {item.available
                         ? "Manual ON"
                         : "Manual OFF"}
                     </button>
-
                   </div>
-
                 </div>
               ))}
-
             </div>
           )}
-
-        </div>
+        </section>
       </div>
-
     </div>
   );
 }
