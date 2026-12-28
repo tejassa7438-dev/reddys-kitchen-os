@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import {
   doc,
@@ -5,11 +6,20 @@ import {
   setDoc,
 } from "firebase/firestore";
 import toast from "react-hot-toast";
+import {
+  Store,
+  Phone,
+  MapPin,
+  Receipt,
+  IndianRupee,
+  Smartphone,
+  Save,
+  Settings as SettingsIcon,
+} from "lucide-react";
 
 import AdminLayout from "../../components/admin/AdminLayout";
 import Button from "../../components/ui/Button";
 import Loading from "../../components/ui/Loading";
-
 import { db } from "../../services/firebase";
 
 interface SettingsData {
@@ -34,8 +44,7 @@ function Settings() {
   const [settings, setSettings] =
     useState<SettingsData>(defaultSettings);
 
-  const [loading, setLoading] =
-    useState(true);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function loadSettings() {
@@ -51,9 +60,7 @@ function Settings() {
           });
         }
       } catch {
-        toast.error(
-          "Failed to load settings."
-        );
+        toast.error("Failed to load settings.");
       } finally {
         setLoading(false);
       }
@@ -79,15 +86,20 @@ function Settings() {
         settings
       );
 
-      toast.success(
-        "Settings saved successfully."
-      );
+      toast.success("Settings saved successfully.");
     } catch {
-      toast.error(
-        "Failed to save settings."
-      );
+      toast.error("Failed to save settings.");
     }
   }
+
+  const inputClass =
+    "w-full bg-[#250910] border border-[#713044] rounded-xl px-4 py-3 text-[#fff3e5] placeholder:text-[#987680] outline-none focus:border-[#e7bd68] focus:ring-1 focus:ring-[#e7bd68]/30 transition";
+
+  const labelClass =
+    "block mb-2 text-sm font-semibold text-[#e7bd68]";
+
+  const panelClass =
+    "bg-[#35101a] border border-[#713044] rounded-2xl p-5 sm:p-7";
 
   if (loading) {
     return (
@@ -99,37 +111,68 @@ function Settings() {
 
   return (
     <AdminLayout title="Settings">
-      <div className="max-w-3xl mx-auto space-y-6">
+      <div className="max-w-4xl mx-auto space-y-6">
 
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8">
+        {/* PAGE INTRO */}
+        <div>
+          <p className="text-[#e7bd68] text-xs font-bold tracking-[0.2em] uppercase mb-2">
+            Restaurant Configuration
+          </p>
 
-          <h2 className="text-2xl font-bold mb-6">
-            Restaurant Information
-          </h2>
+          <h1 className="text-3xl font-bold text-[#fff3e5]">
+            Settings
+          </h1>
+
+          <p className="text-[#c8aeb4] mt-2">
+            Manage your restaurant information and payment details.
+          </p>
+        </div>
+
+        {/* RESTAURANT INFORMATION */}
+        <section className={panelClass}>
+          <div className="flex items-center gap-3 mb-7">
+            <div className="bg-[#250910] border border-[#713044] p-3 rounded-xl">
+              <Store className="text-[#e7bd68]" size={23} />
+            </div>
+
+            <div>
+              <h2 className="text-xl font-bold text-[#fff3e5]">
+                Restaurant Information
+              </h2>
+
+              <p className="text-[#c8aeb4] text-sm mt-1">
+                Basic details displayed for your restaurant.
+              </p>
+            </div>
+          </div>
 
           <div className="grid gap-6">
 
             <div>
-              <label className="block mb-2 text-sm text-gray-400">
-                Restaurant Name
+              <label className={labelClass}>
+                <span className="inline-flex items-center gap-2">
+                  <Store size={15} />
+                  Restaurant Name
+                </span>
               </label>
 
               <input
                 type="text"
                 value={settings.restaurantName}
                 onChange={(e) =>
-                  updateField(
-                    "restaurantName",
-                    e.target.value
-                  )
+                  updateField("restaurantName", e.target.value)
                 }
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3"
+                className={inputClass}
+                placeholder="Restaurant name"
               />
             </div>
 
             <div>
-              <label className="block mb-2 text-sm text-gray-400">
-                Phone Number
+              <label className={labelClass}>
+                <span className="inline-flex items-center gap-2">
+                  <Phone size={15} />
+                  Phone Number
+                </span>
               </label>
 
               <input
@@ -138,33 +181,38 @@ function Settings() {
                 onChange={(e) =>
                   updateField("phone", e.target.value)
                 }
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3"
+                className={inputClass}
+                placeholder="Enter restaurant phone number"
               />
             </div>
 
             <div>
-              <label className="block mb-2 text-sm text-gray-400">
-                Address
+              <label className={labelClass}>
+                <span className="inline-flex items-center gap-2">
+                  <MapPin size={15} />
+                  Restaurant Address
+                </span>
               </label>
 
               <textarea
                 rows={3}
                 value={settings.address}
                 onChange={(e) =>
-                  updateField(
-                    "address",
-                    e.target.value
-                  )
+                  updateField("address", e.target.value)
                 }
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 resize-none"
+                className={`${inputClass} resize-none`}
+                placeholder="Enter restaurant address"
               />
             </div>
 
-            <div className="grid md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
               <div>
-                <label className="block mb-2 text-sm text-gray-400">
-                  GST Number
+                <label className={labelClass}>
+                  <span className="inline-flex items-center gap-2">
+                    <Receipt size={15} />
+                    GST Number
+                  </span>
                 </label>
 
                 <input
@@ -173,63 +221,101 @@ function Settings() {
                   onChange={(e) =>
                     updateField("gst", e.target.value)
                   }
-                  className="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3"
+                  className={inputClass}
+                  placeholder="Enter GST number"
                 />
               </div>
 
               <div>
-                <label className="block mb-2 text-sm text-gray-400">
-                  Currency
+                <label className={labelClass}>
+                  <span className="inline-flex items-center gap-2">
+                    <IndianRupee size={15} />
+                    Currency
+                  </span>
                 </label>
 
                 <input
                   type="text"
                   value={settings.currency}
                   onChange={(e) =>
-                    updateField(
-                      "currency",
-                      e.target.value
-                    )
+                    updateField("currency", e.target.value)
                   }
-                  className="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3"
+                  className={inputClass}
+                  placeholder="INR"
                 />
               </div>
 
             </div>
+          </div>
+        </section>
 
-            <div>
-              <label className="block mb-2 text-sm text-gray-400">
-                UPI ID
-              </label>
-
-              <input
-                type="text"
-                value={settings.upiId}
-                onChange={(e) =>
-                  updateField("upiId", e.target.value)
-                }
-                placeholder="example@upi"
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3"
-              />
+        {/* PAYMENT INFORMATION */}
+        <section className={panelClass}>
+          <div className="flex items-center gap-3 mb-7">
+            <div className="bg-[#250910] border border-[#713044] p-3 rounded-xl">
+              <Smartphone className="text-[#e7bd68]" size={23} />
             </div>
 
+            <div>
+              <h2 className="text-xl font-bold text-[#fff3e5]">
+                Payment Information
+              </h2>
+
+              <p className="text-[#c8aeb4] text-sm mt-1">
+                Configure your restaurant's UPI details.
+              </p>
+            </div>
           </div>
 
-          <div className="mt-8 flex justify-end">
+          <div>
+            <label className={labelClass}>
+              UPI ID
+            </label>
 
-            <Button
-              variant="success"
-              onClick={saveSettings}
-            >
+            <input
+              type="text"
+              value={settings.upiId}
+              onChange={(e) =>
+                updateField("upiId", e.target.value)
+              }
+              placeholder="example@upi"
+              className={inputClass}
+            />
+
+            <p className="text-[#c8aeb4] text-xs mt-2">
+              Enter the UPI ID used to receive restaurant payments.
+            </p>
+          </div>
+        </section>
+
+        {/* SAVE */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-[#250910] border border-[#713044] rounded-2xl p-5">
+          <div className="flex items-center gap-3">
+            <SettingsIcon className="text-[#e7bd68]" size={21} />
+
+            <div>
+              <p className="font-semibold text-[#fff3e5]">
+                Restaurant Settings
+              </p>
+
+              <p className="text-[#c8aeb4] text-xs mt-1">
+                Save your changes to Firestore.
+              </p>
+            </div>
+          </div>
+
+          <Button
+            variant="success"
+            onClick={saveSettings}
+          >
+            <span className="inline-flex items-center gap-2">
+              <Save size={17} />
               Save Settings
-            </Button>
-
-          </div>
-
+            </span>
+          </Button>
         </div>
 
       </div>
-
     </AdminLayout>
   );
 }
