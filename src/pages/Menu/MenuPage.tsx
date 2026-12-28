@@ -14,7 +14,6 @@ import FoodCard from "../../components/menu/FoodCard";
 import SearchBar from "../../components/menu/SearchBar";
 import CategoryTabs from "../../components/menu/CategoryTabs";
 import CartSummary from "../../components/cart/CartSummary";
-import ChristmasTheme from "../../components/theme/ChristmasTheme";
 
 import { menuService } from "../../services/menuService";
 import { orderService } from "../../services/orderService";
@@ -54,7 +53,7 @@ function MenuPage() {
     () => new Date()
   );
 
-  // Refresh availability automatically.
+  // Refresh scheduled availability automatically.
   useEffect(() => {
     const interval = window.setInterval(() => {
       setAvailabilityNow(new Date());
@@ -166,7 +165,7 @@ function MenuPage() {
     return unsubscribe;
   }, [table, customerAuthReady]);
 
-  // Search all categories when a search term is entered.
+  // Search across every category when a search term is entered.
   const filteredItems = useMemo(() => {
     const searchTerm = search.trim().toLowerCase();
 
@@ -183,24 +182,25 @@ function MenuPage() {
     });
   }, [items, search, selectedCategory]);
 
+  // Authentication error.
   if (customerAuthError) {
     return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center px-6">
-        <div className="text-center max-w-md">
+      <div className="min-h-screen bg-[#250910] text-[#fff3e5] flex items-center justify-center px-6">
+        <div className="text-center max-w-md bg-[#35101a] border border-[#713044] rounded-2xl p-8 shadow-xl">
           <div className="text-5xl mb-5">🍽️</div>
 
-          <h1 className="text-2xl font-bold text-red-500">
+          <h1 className="text-2xl font-bold text-red-300">
             Customer Session Error
           </h1>
 
-          <p className="text-gray-400 mt-3">
+          <p className="text-[#c8aeb4] mt-3">
             {customerAuthError}
           </p>
 
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="mt-6 bg-red-600 hover:bg-red-700 px-6 py-3 rounded-xl font-bold transition"
+            className="mt-6 bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-red-500 px-6 py-3 rounded-xl font-bold text-white transition"
           >
             Reload Menu
           </button>
@@ -209,20 +209,21 @@ function MenuPage() {
     );
   }
 
+  // Loading screen.
   if (!customerAuthReady || loading) {
     return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-br from-[#250910] via-[#310b17] to-[#18060b] text-[#fff3e5] flex items-center justify-center">
         <div className="text-center">
-          <div className="text-5xl mb-5">🍽️</div>
+          <div className="h-14 w-14 mx-auto rounded-full border-4 border-[#713044] border-t-[#e7bd68] animate-spin mb-5" />
 
-          <h1 className="text-3xl font-bold text-red-600">
-            {customerAuthReady
-              ? "Loading Menu..."
-              : "Preparing Your Menu..."}
+          <h1 className="text-2xl sm:text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-red-200 via-red-400 to-amber-300">
+            REDDY'S KITCHEN
           </h1>
 
-          <p className="text-gray-400 mt-3">
-            Please wait...
+          <p className="text-[#c8aeb4] mt-3">
+            {customerAuthReady
+              ? "Preparing your menu..."
+              : "Preparing your customer session..."}
           </p>
         </div>
       </div>
@@ -230,64 +231,106 @@ function MenuPage() {
   }
 
   return (
-    <ChristmasTheme variant="menu">
-      <div className="min-h-screen bg-black text-white">
+    <div className="min-h-screen bg-gradient-to-br from-[#250910] via-[#310b17] to-[#18060b] text-[#fff3e5]">
 
-        {/* Sticky header and search bar */}
-        <div className="sticky top-0 z-30 bg-black border-b border-zinc-800 shadow-lg">
-          <div className="max-w-6xl mx-auto px-5 py-4">
+      {/* STICKY HEADER AND SEARCH */}
 
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
-                <h1 className="text-3xl sm:text-4xl font-extrabold text-red-600">
-                  🍽 REDDY'S KITCHEN
-                </h1>
+      <div className="sticky top-0 z-40 bg-[#250910]/95 backdrop-blur-xl border-b border-[#713044] shadow-xl shadow-black/30">
 
-                <p className="text-gray-400 mt-1">
+        <div className="max-w-6xl mx-auto px-4 sm:px-5 py-4">
+
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="h-px w-7 bg-[#e7bd68]" />
+
+                <span className="text-[#e7bd68] text-[10px] sm:text-xs uppercase tracking-[0.25em] font-bold">
                   Fresh • Hygienic • Delicious
-                </p>
-
-                <p className="text-sm text-gray-500 mt-1">
-                  Table {table}
-                </p>
+                </span>
               </div>
 
-              {activeOrderId && (
-                <button
-                  type="button"
-                  onClick={() => navigate(`/track/${activeOrderId}`)}
-                  className="bg-green-600 hover:bg-green-700 px-5 py-3 rounded-xl font-bold transition whitespace-nowrap"
-                >
-                  🛒 View Current Order
-                </button>
-              )}
+              <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-red-200 via-red-400 to-amber-300">
+                REDDY'S KITCHEN
+              </h1>
+
+              <p className="text-sm text-[#c8aeb4] mt-1">
+                Welcome! Discover something delicious today.
+              </p>
+
+              <p className="text-xs text-[#e7bd68] mt-2 font-semibold">
+                Dining at Table {table || "—"}
+              </p>
             </div>
 
-            {/* Search stays visible while scrolling */}
-            <div className="mt-4">
-              <SearchBar
-                value={search}
-                onChange={setSearch}
-              />
-            </div>
+            {activeOrderId && (
+              <button
+                type="button"
+                onClick={() => navigate(`/track/${activeOrderId}`)}
+                className="bg-gradient-to-r from-green-700 to-green-600 hover:from-green-600 hover:to-green-500 px-5 py-3 rounded-xl font-bold text-white shadow-lg shadow-green-950/30 transition active:scale-[0.98] whitespace-nowrap"
+              >
+                🛒 View Current Order
+              </button>
+            )}
 
           </div>
-        </div>
 
-        <div className="max-w-6xl mx-auto px-5 py-5">
+          {/* SEARCH REMAINS VISIBLE WHILE SCROLLING */}
 
-          {/* Category selection */}
-          <div className="mt-2">
-            <CategoryTabs
-              selected={selectedCategory}
-              onSelect={setSelectedCategory}
+          <div className="mt-4">
+            <SearchBar
+              value={search}
+              onChange={setSearch}
             />
           </div>
 
-          {/* Menu items */}
-          <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 pb-32">
-            {filteredItems.length > 0 ? (
-              filteredItems.map((item) => (
+        </div>
+      </div>
+
+      {/* MENU CONTENT */}
+
+      <main className="max-w-6xl mx-auto px-4 sm:px-5 py-5">
+
+        {/* CATEGORY TABS */}
+
+        <section>
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <h2 className="text-lg font-bold text-[#fff3e5]">
+              Explore Menu
+            </h2>
+
+            <span className="text-xs text-[#c8aeb4]">
+              {filteredItems.length} dishes
+            </span>
+          </div>
+
+          <CategoryTabs
+            selected={selectedCategory}
+            onSelect={setSelectedCategory}
+          />
+        </section>
+
+        {/* MENU ITEMS */}
+
+        <section className="mt-7 pb-32">
+
+          <div className="flex items-center gap-2 mb-4">
+            <span className="h-5 w-1 rounded-full bg-[#e7bd68]" />
+
+            <h2 className="text-xl font-extrabold text-[#fff3e5]">
+              {search.trim()
+                ? "Search Results"
+                : selectedCategory === "All"
+                  ? "Our Delicious Menu"
+                  : selectedCategory}
+            </h2>
+          </div>
+
+          {filteredItems.length > 0 ? (
+
+            <div className="grid grid-cols-2 gap-3 sm:gap-5">
+
+              {filteredItems.map((item) => (
                 <FoodCard
                   key={item.id}
                   id={item.id}
@@ -299,25 +342,49 @@ function MenuPage() {
                     availabilityNow
                   )}
                 />
-              ))
-            ) : (
-              <div className="col-span-2 text-center py-16">
-                <h2 className="text-2xl font-bold text-gray-400">
-                  😔 No dishes found
-                </h2>
+              ))}
 
-                <p className="mt-3 text-gray-500">
-                  Try another search or category.
-                </p>
+            </div>
+
+          ) : (
+
+            <div className="bg-[#35101a] border border-[#713044] rounded-2xl text-center py-14 px-5">
+
+              <div className="text-5xl mb-4">
+                🍽️
               </div>
-            )}
-          </div>
 
-        </div>
+              <h2 className="text-xl sm:text-2xl font-bold text-[#fff3e5]">
+                No dishes found
+              </h2>
 
-        <CartSummary />
-      </div>
-    </ChristmasTheme>
+              <p className="mt-3 text-sm text-[#c8aeb4]">
+                Try another search or select a different category.
+              </p>
+
+              {search.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  className="mt-5 bg-[#451421] hover:bg-[#5a1a2b] border border-[#e7bd68]/30 text-[#e7bd68] px-5 py-2.5 rounded-xl font-semibold transition"
+                >
+                  Clear Search
+                </button>
+              )}
+
+            </div>
+
+          )}
+
+        </section>
+
+      </main>
+
+      {/* CART */}
+
+      <CartSummary />
+
+    </div>
   );
 }
 
