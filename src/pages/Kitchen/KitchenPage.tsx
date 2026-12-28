@@ -1,7 +1,6 @@
 
 import {
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -91,58 +90,15 @@ function formatElapsed(minutes: number): string {
   if (minutes < 1) return "Just now";
 
   if (minutes < 60) {
-    return `${minutes} min waiting`;
+    return `${minutes} min`;
   }
 
   const hours = Math.floor(minutes / 60);
   const remainingMinutes = minutes % 60;
 
   return remainingMinutes > 0
-    ? `${hours}h ${remainingMinutes}m waiting`
-    : `${hours}h waiting`;
-}
-
-function getPriority(order: Order): number {
-  const batches = getOrderBatches(order);
-
-  if (batches.some((batch) => batch.status === "Pending")) {
-    return 0;
-  }
-
-  if (batches.some((batch) => batch.status === "Preparing")) {
-    return 1;
-  }
-
-  if (batches.some((batch) => batch.status === "Ready")) {
-    return 2;
-  }
-
-  return 3;
-}
-
-function getQueueTimestamp(order: Order): number {
-  const batches = getOrderBatches(order);
-
-  const priorityStatus =
-    batches.some((batch) => batch.status === "Pending")
-      ? "Pending"
-      : batches.some((batch) => batch.status === "Preparing")
-        ? "Preparing"
-        : batches.some((batch) => batch.status === "Ready")
-          ? "Ready"
-          : null;
-
-  const relevantBatches = priorityStatus
-    ? batches.filter(
-        (batch) => batch.status === priorityStatus
-      )
-    : batches;
-
-  return Math.min(
-    ...relevantBatches.map((batch) =>
-      getBatchTimestamp(batch, order)
-    )
-  );
+    ? `${hours}h ${remainingMinutes}m`
+    : `${hours}h`;
 }
 
 function KitchenPage() {
@@ -267,49 +223,6 @@ function KitchenPage() {
     };
   }, []);
 
-  // SMART QUEUE
-
-  const sortedOrders = useMemo(() => {
-    return [...orders].sort((a, b) => {
-      const priorityDifference =
-        getPriority(a) - getPriority(b);
-
-      if (priorityDifference !== 0) {
-        return priorityDifference;
-      }
-
-      return (
-        getQueueTimestamp(a) -
-        getQueueTimestamp(b)
-      );
-    });
-  }, [orders]);
-
-  // FIND THE NEXT PENDING BATCH
-
-  const nextUp = useMemo(() => {
-    for (const order of sortedOrders) {
-      const batches = getOrderBatches(order);
-
-      const pendingBatch = batches
-        .filter((batch) => batch.status === "Pending")
-        .sort(
-          (a, b) =>
-            getBatchTimestamp(a, order) -
-            getBatchTimestamp(b, order)
-        )[0];
-
-      if (pendingBatch) {
-        return {
-          order,
-          batch: pendingBatch,
-        };
-      }
-    }
-
-    return null;
-  }, [sortedOrders]);
-
   // DASHBOARD STATISTICS
 
   const pending = orders.filter(
@@ -323,15 +236,6 @@ function KitchenPage() {
   const ready = orders.filter(
     (order) => order.status === "Ready"
   ).length;
-
-  const pendingBatches = orders.reduce(
-    (total, order) =>
-      total +
-      getOrderBatches(order).filter(
-        (batch) => batch.status === "Pending"
-      ).length,
-    0
-  );
 
   const delayedBatches = orders.reduce(
     (total, order) =>
@@ -537,7 +441,7 @@ function KitchenPage() {
             </h1>
 
             <p className="text-[#c8aeb4] mt-2">
-              Smart queue and live kitchen preparation
+              Live orders and preparation timers
             </p>
           </div>
 
@@ -596,57 +500,11 @@ function KitchenPage() {
             {delayedBatches}
           </p>
           <p className="text-xs text-[#c8aeb4] mt-2">
-            Waiting 15 minutes or more
+            Pending for 15 minutes or more
           </p>
         </div>
 
       </div>
-
-      {/* NEXT UP */}
-
-      {nextUp && (
-        <section className="mb-8 rounded-2xl border border-[#e7bd68]/50 bg-gradient-to-r from-[#650d1c] to-[#451421] p-5 sm:p-6 shadow-lg shadow-black/20">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <p className="text-xs uppercase tracking-[0.2em] font-bold text-[#e7bd68]">
-                NEXT UP · PRIORITY QUEUE
-              </p>
-
-              <h2 className="text-2xl sm:text-3xl font-black text-white mt-2">
-                Table {nextUp.order.table}
-              </h2>
-
-              <p className="text-red-100/80 mt-1">
-                {nextUp.order.customerName} · Batch{" "}
-                {getOrderBatches(nextUp.order).findIndex(
-                  (batch) => batch.id === nextUp.batch.id
-                ) + 1}
-              </p>
-            </div>
-
-            <div className="text-right">
-              <p className="text-sm text-red-100/80">
-                Waiting time
-              </p>
-
-              <p className="text-2xl font-black text-[#e7bd68] mt-1">
-                {formatElapsed(
-                  getBatchAgeMinutes(
-                    nextUp.batch,
-                    nextUp.order,
-                    now
-                  )
-                )}
-              </p>
-
-              <p className="text-xs text-red-100/70 mt-1">
-                {pendingBatches} pending batch
-                {pendingBatches === 1 ? "" : "es"} in queue
-              </p>
-            </div>
-          </div>
-        </section>
-      )}
 
       {/* QUEUE INFORMATION */}
 
@@ -656,7 +514,7 @@ function KitchenPage() {
             Kitchen Order Queue
           </h2>
           <p className="text-sm text-[#c8aeb4] mt-1">
-            Oldest pending batches are prioritised automatically.
+            Orders stay in their original queue order. Timers and alerts never reorder them.
           </p>
         </div>
 
@@ -675,7 +533,7 @@ function KitchenPage() {
 
       {/* ORDERS */}
 
-      {sortedOrders.length === 0 ? (
+      {orders.length === 0 ? (
         <div className="text-center mt-8 bg-[#35101a] border border-[#713044] rounded-2xl p-10">
           <div className="text-5xl mb-4">🍽️</div>
 
@@ -690,7 +548,7 @@ function KitchenPage() {
       ) : (
         <div className="space-y-6">
 
-          {sortedOrders.map((order) => {
+          {orders.map((order) => {
             const batches = getOrderBatches(order);
 
             const getStatusStyle = (
@@ -762,19 +620,13 @@ function KitchenPage() {
                       waitingMinutes >=
                         DELAY_WARNING_MINUTES;
 
-                    const isNextUp =
-                      nextUp?.order.id === order.id &&
-                      nextUp?.batch.id === batch.id;
-
                     return (
                       <div
                         key={batch.id}
                         className={`rounded-xl p-4 sm:p-5 border ${
                           isDelayed
                             ? "bg-red-950/30 border-red-500/60"
-                            : isNextUp
-                              ? "bg-[#451421] border-[#e7bd68]/60"
-                              : "bg-[#250910]/80 border-[#713044]"
+                            : "bg-[#250910]/80 border-[#713044]"
                         }`}
                       >
 
@@ -791,12 +643,6 @@ function KitchenPage() {
                               {index > 0 && (
                                 <span className="px-3 py-1 rounded-full bg-orange-500/15 border border-orange-500/40 text-orange-300 text-xs font-bold uppercase tracking-wide">
                                   NEW ADDITION
-                                </span>
-                              )}
-
-                              {isNextUp && (
-                                <span className="px-3 py-1 rounded-full bg-[#e7bd68]/15 border border-[#e7bd68]/50 text-[#e7bd68] text-xs font-black uppercase">
-                                  NEXT UP
                                 </span>
                               )}
 
@@ -821,7 +667,7 @@ function KitchenPage() {
                           </span>
                         </div>
 
-                        {/* WAITING TIMER */}
+                        {/* BATCH TIMER */}
 
                         {batch.status !== "Completed" && (
                           <div className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 ${
@@ -830,11 +676,7 @@ function KitchenPage() {
                               : "bg-[#35101a] text-[#c8aeb4]"
                           }`}>
                             <span className="text-sm font-semibold">
-                              {batch.status === "Pending"
-                                ? "Waiting for acceptance"
-                                : batch.status === "Preparing"
-                                  ? "Preparation started"
-                                  : "Preparation finished"}
+                              Elapsed since batch was added
                             </span>
 
                             <span className="text-sm font-black">
