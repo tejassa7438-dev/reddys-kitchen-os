@@ -1,38 +1,23 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import {
   Banknote,
-  CheckCircle2,
   CreditCard,
   Printer,
   Search,
   ShoppingCart,
-  Table2,
   Trash2,
-  X,
-  Plus,
-  Minus,
 } from "lucide-react";
 
-import AdminLayout from "../../components/admin/AdminLayout";
-import Loading from "../../components/ui/Loading";
 import { menuService } from "../../services/menuService";
 import { orderService } from "../../services/orderService";
 import type { MenuItem } from "../../types/menu";
-import type { Order, OrderItem, PaymentMethod } from "../../types/order";
-
-const TOTAL_TABLES = 12;
-
-type TableOrder = Order & { tableCleared?: boolean };
-
-type TableGroup = {
-  table: number;
-  orders: TableOrder[];
-  items: OrderItem[];
-  total: number;
-  unpaid: number;
-};
+import type {
+  Order,
+  OrderItem,
+  PaymentMethod,
+} from "../../types/order";
 
 type IminPrintInstanceType = {
   setPageFormat?: (style: number) => void;
@@ -57,424 +42,197 @@ type IminPrintInstanceType = {
 declare global {
   interface Window {
     IminPrintInstance?: IminPrintInstanceType;
-    IminPrinter?: new (address?: string) => IminPrintInstanceType;
     IminPrintReady?: Promise<IminPrintInstanceType | null>;
   }
 }
 
-function mergeItems(orders: TableOrder[]): OrderItem[] {
-  const merged = new Map<string, OrderItem>();
-
-  for (const order of orders) {
-    for (const item of order.items) {
-      const key = String(item.id);
-      const existing = merged.get(key);
-
-      if (existing) {
-        merged.set(key, {
-          ...existing,
-          quantity: existing.quantity + item.quantity,
-        });
-      } else {
-        merged.set(key, { ...item });
-      }
-    }
-  }
-
-  return Array.from(merged.values());
-}
-
-function POSPage() {
-  const [orders, setOrders] = useState<Order[]>([]);
+function TakeawayPOSSection() {
   const [menu, setMenu] = useState<MenuItem[]>([]);
-  const [menuSearch, setMenuSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  const [selectedTable, setSelectedTable] = useState<number | null>(null);
-  const [draftItems, setDraftItems] = useState<OrderItem[]>([]);
+
+  const [search, setSearch] = useState("");
+  const [items, setItems] = useState<OrderItem[]>([]);
+
+  const [customerName, setCustomerName] = useState("");
+  const [phone, setPhone] = useState("");
+
   const [processing, setProcessing] = useState(false);
 
-  const [addItemMode, setAddItemMode] = useState(false);
-  const [addItem, setAddItem] = useState<MenuItem | null>(null);
-  const [addItemQuantity, setAddItemQuantity] = useState(1);
-  const [addItemSearch, setAddItemSearch] = useState("");
-  const [addingItem, setAddingItem] = useState(false);
-
   useEffect(() => {
-    const unsubscribeOrders = orderService.subscribeToOrders((data) => {
-      setOrders(data);
+    const unsubscribe = menuService.subscribe((data) => {
+      setMenu(data);
       setLoading(false);
     });
 
-    const unsubscribeMenu = menuService.subscribe((data) => {
-      setMenu(data);
-    });
-
-    return () => {
-      unsubscribeOrders();
-      unsubscribeMenu();
-    };
+    return () => unsubscribe();
   }, []);
 
-  const tableGroups = useMemo<TableGroup[]>(() => {
-    const activeOrders = orders
-      .map((order) => order as TableOrder)
-      .filter(
-        (order) =>
-          order.tableCleared !== true &&
-          order.paymentStatus !== "Paid"
-      );
-
-    return Array.from({ length: TOTAL_TABLES }, (_, index) => {
-      const table = index + 1;
-
-      const tableOrdersAll = activeOrders
-        .filter((order) => Number(order.table) === table)
-        .sort(
-          (a, b) =>
-            new Date(b.createdAt).getTime() -
-            new Date(a.createdAt).getTime()
-        );
-
-      const currentSessionId = tableOrdersAll[0]?.tableSessionId;
-
-      const tableOrders = currentSessionId
-        ? tableOrdersAll
-            .filter(
-              (order) => order.tableSessionId === currentSessionId
-            )
-            .sort(
-              (a, b) =>
-                new Date(a.createdAt).getTime() -
-                new Date(b.createdAt).getTime()
-            )
-        : [];
-
-      return {
-        table,
-        orders: tableOrders,
-        items: mergeItems(tableOrders),
-        total: tableOrders.reduce(
-          (total, order) => total + Number(order.total),
-          0
-        ),
-        unpaid: tableOrders
-          .filter((order) => order.paymentStatus !== "Paid")
-          .reduce((total, order) => total + Number(order.total), 0),
-      };
-    });
-  }, [orders]);
-
-  const currentGroup = selectedTable
-    ? tableGroups.find((group) => group.table === selectedTable) ?? null
-    : null;
-
-  const visibleMenu = menu.filter((item) => {
+  const availableMenu = menu.filter((item) => {
     if (!item.available) return false;
-    const query = menuSearch.trim().toLowerCase();
-    return !query || String(item.name).toLowerCase().includes(query);
+
+    const query = search.trim().toLowerCase();
+
+    return (
+      !query ||
+      String(item.name).toLowerCase().includes(query)
+    );
   });
 
-  const visibleAddItemMenu = menu.filter((item) => {
-    if (!item.available) return false;
-    const query = addItemSearch.trim().toLowerCase();
-    return !query || String(item.name).toLowerCase().includes(query);
-  });
-
-  const draftTotal = draftItems.reduce(
-    (total, item) =>
-      total + Number(item.price) * item.quantity,
+  const total = items.reduce(
+    (sum, item) =>
+      sum + Number(item.price) * item.quantity,
     0
   );
 
-  const billTotal = (currentGroup?.total ?? 0) + draftTotal;
-  const billItems = [...(currentGroup?.items ?? []), ...draftItems];
-
-  function addDraftItem(item: MenuItem) {
-    if (!selectedTable) {
-      toast.error("Select a table first.");
-      return;
-    }
-
-    setDraftItems((current) => {
+  function addItem(menuItem: MenuItem) {
+    setItems((current) => {
       const existing = current.find(
-        (entry) => String(entry.id) === String(item.id)
+        (item) => String(item.id) === String(menuItem.id)
       );
 
       if (existing) {
-        return current.map((entry) =>
-          String(entry.id) === String(item.id)
-            ? { ...entry, quantity: entry.quantity + 1 }
-            : entry
+        return current.map((item) =>
+          String(item.id) === String(menuItem.id)
+            ? {
+                ...item,
+                quantity: item.quantity + 1,
+              }
+            : item
         );
       }
 
       return [
         ...current,
         {
-          id: String(item.id),
-          name: item.name,
-          price: item.price,
+          id: String(menuItem.id),
+          name: menuItem.name,
+          price: menuItem.price,
           quantity: 1,
         },
       ];
     });
   }
 
-  function removeDraftItem(id: string) {
-    setDraftItems((current) =>
+  function changeQuantity(id: string, change: number) {
+    setItems((current) =>
       current
         .map((item) =>
-          String(item.id) === String(id)
-            ? { ...item, quantity: item.quantity - 1 }
+          String(item.id) === id
+            ? {
+                ...item,
+                quantity: item.quantity + change,
+              }
             : item
         )
         .filter((item) => item.quantity > 0)
     );
   }
 
-  async function addItemToExistingOrder() {
-    if (!selectedTable) {
-      toast.error("Select a table first.");
-      return;
-    }
-
-    if (!addItem) {
-      toast.error("Select an item first.");
-      return;
-    }
-
-    if (addItemQuantity < 1) {
-      toast.error("Quantity must be at least 1.");
-      return;
-    }
-
-    const activeOrders =
-      currentGroup?.orders
-        .filter(
-          (order) =>
-            order.paymentStatus !== "Paid" &&
-            (order as Order & { tableCleared?: boolean })
-              .tableCleared !== true
-        )
-        .sort(
-          (a, b) =>
-            new Date(b.createdAt).getTime() -
-            new Date(a.createdAt).getTime()
-        ) ?? [];
-
-    const targetOrder = activeOrders[0];
-
-    // If there is no QR order, add the item to the POS draft.
-    if (!targetOrder) {
-      setDraftItems((current) => {
-        const existing = current.find(
-          (entry) => String(entry.id) === String(addItem.id)
-        );
-
-        if (existing) {
-          return current.map((entry) =>
-            String(entry.id) === String(addItem.id)
-              ? {
-                  ...entry,
-                  quantity: entry.quantity + addItemQuantity,
-                }
-              : entry
-          );
-        }
-
-        return [
-          ...current,
-          {
-            id: String(addItem.id),
-            name: addItem.name,
-            price: addItem.price,
-            quantity: addItemQuantity,
-          },
-        ];
-      });
-
-      toast.success(
-        `${addItem.name} × ${addItemQuantity} added to Table ${selectedTable}.`
-      );
-
-      setAddItem(null);
-      setAddItemQuantity(1);
-      setAddItemMode(false);
-      return;
-    }
-
-    if (targetOrder.paymentStatus === "Paid") {
-      toast.error("This order is already paid.");
-      return;
-    }
-
-    setAddingItem(true);
-
-    try {
-      const newOrderItem: OrderItem = {
-        id: String(addItem.id),
-        name: addItem.name,
-        price: addItem.price,
-        quantity: addItemQuantity,
-      };
-
-      await orderService.addItemsToOrder(
-        targetOrder.id,
-        [newOrderItem]
-      );
-
-      toast.success(
-        `${addItem.name} × ${addItemQuantity} added to Table ${selectedTable}.`
-      );
-
-      setAddItem(null);
-      setAddItemQuantity(1);
-      setAddItemMode(false);
-    } catch (error) {
-      console.error("Add item to existing order error:", error);
-
-      const message =
-        error instanceof Error ? error.message : "";
-
-      if (message === "ORDER_ALREADY_PAID") {
-        toast.error("This order is already paid.");
-      } else if (message === "ORDER_NOT_FOUND") {
-        toast.error("Order not found. Please refresh the POS.");
-      } else {
-        toast.error("Unable to add the item. Please try again.");
-      }
-    } finally {
-      setAddingItem(false);
-    }
+  function removeItem(id: string) {
+    setItems((current) =>
+      current.filter(
+        (item) => String(item.id) !== id
+      )
+    );
   }
 
-  async function createDirectPOSOrder(method: PaymentMethod) {
-    if (!selectedTable || draftItems.length === 0) return;
+  async function completePayment(method: PaymentMethod) {
+    if (items.length === 0 || total <= 0) {
+      toast.error("Add items to the takeaway cart first.");
+      return;
+    }
 
+    setProcessing(true);
+
+    let createdOrderId = "";
+
+    const timestamp = Date.now();
     const createdAt = new Date().toISOString();
 
-    const tableSessionId =
-      currentGroup?.orders[0]?.tableSessionId ??
-      `POS-${selectedTable}-${Date.now()}`;
+    const takeawayOrder: Order = {
+      id: `TAKEAWAY-${timestamp}`,
 
-    const posOrder: Order = {
-      id: Date.now().toString(),
-      table: selectedTable,
-      tableSessionId,
+      // Table zero is reserved for takeaway orders.
+      table: 0,
+
+      // This prefix distinguishes takeaway orders
+      // from dine-in table sessions.
+      tableSessionId: `TAKEAWAY-${timestamp}`,
+
       customerUid: "POS",
-      customerName: "POS BILL",
-      phone: "",
-      instructions: "POS order",
-      items: draftItems,
+
+      customerName:
+        customerName.trim() || "Walk-in Takeaway",
+
+      phone: phone.trim(),
+
+      instructions: "Takeaway order",
+
+      items: items.map((item) => ({ ...item })),
+
       batches: [
         {
-          id: `${Date.now()}-pos-batch`,
-          items: draftItems,
+          id: `TAKEAWAY-${timestamp}-BATCH-1`,
+          items: items.map((item) => ({ ...item })),
           status: "Pending",
           createdAt,
         },
       ],
-      total: draftTotal,
-      status: "Completed",
+
+      total,
+
+      status: "Pending",
+
       paymentStatus: "Unpaid",
+
       paymentMethod: null,
+
       paidAt: null,
+
       createdAt,
     };
 
-    const orderId = await orderService.createOrder(posOrder);
-    await orderService.markOrderPaid(orderId, method);
-  }
-
-  async function completePayment(method: PaymentMethod) {
-    if (!selectedTable) return;
-
-    if (billTotal <= 0) {
-      toast.error("There is nothing to bill.");
-      return;
-    }
-
-    setProcessing(true);
-
     try {
-      if (draftItems.length > 0) {
-        await createDirectPOSOrder(method);
-      }
+      createdOrderId =
+        await orderService.createOrder(takeawayOrder);
 
-      const unpaidOrders =
-        currentGroup?.orders.filter(
-          (order) => order.paymentStatus !== "Paid"
-        ) ?? [];
-
-      for (const order of unpaidOrders) {
-        await orderService.markOrderPaid(order.id, method);
-      }
-
-      setDraftItems([]);
-      toast.success(`Table ${selectedTable} payment completed.`);
-    } catch (error) {
-      console.error("POS payment error:", error);
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Payment could not be completed."
+      await orderService.markOrderPaid(
+        createdOrderId,
+        method
       );
+
+      toast.success(
+        "Takeaway order sent to the kitchen and payment recorded."
+      );
+
+      setItems([]);
+      setCustomerName("");
+      setPhone("");
+      setSearch("");
+    } catch (error) {
+      console.error("Takeaway order error:", error);
+
+      if (createdOrderId) {
+        setItems([]);
+
+        toast.error(
+          "Order was created, but payment status could not be updated. Check Billing before retrying."
+        );
+      } else {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Unable to create takeaway order."
+        );
+      }
     } finally {
       setProcessing(false);
     }
   }
 
-  async function clearSelectedTable() {
-    if (!selectedTable) return;
-
-    const group = tableGroups.find(
-      (entry) => entry.table === selectedTable
-    );
-
-    if (group && group.unpaid > 0) {
-      toast.error("Complete payment before clearing the table.");
-      return;
-    }
-
-    setProcessing(true);
-
-    try {
-      for (let attempt = 0; attempt < 20; attempt++) {
-        try {
-          await orderService.clearTable(selectedTable);
-        } catch (error) {
-          const message =
-            error instanceof Error ? error.message : "";
-
-          if (
-            message.includes("has no active order") ||
-            message.includes("No order found")
-          ) {
-            break;
-          }
-
-          throw error;
-        }
-      }
-
-      setDraftItems([]);
-      toast.success(`Table ${selectedTable} cleared.`);
-    } catch (error) {
-      console.error("Clear table error:", error);
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Unable to clear table."
-      );
-    } finally {
-      setProcessing(false);
-    }
-  }
-
-  // iMin built-in printer integration — preserve the 58mm / 384-dot setup.
   async function printBill() {
-    if (!selectedTable || billItems.length === 0) {
-      toast.error("There is no bill to print.");
+    if (items.length === 0) {
+      toast.error("There is no takeaway bill to print.");
       return;
     }
 
@@ -485,11 +243,13 @@ function POSPage() {
           ? await window.IminPrintReady
           : null);
 
-      if (!printer || typeof printer.printText !== "function") {
+      if (
+        !printer ||
+        typeof printer.printText !== "function"
+      ) {
         toast.error(
-          "iMin printer is not available. Check the printer connection and reload the POS page."
+          "iMin printer is not available. Check the printer connection."
         );
-        console.error("iMin printer is not ready.");
         return;
       }
 
@@ -499,7 +259,7 @@ function POSPage() {
       printer.setTextTypeface?.(0);
 
       const printText = (
-        text: string,
+        value: string,
         alignment = 0,
         size = 20,
         bold = false
@@ -507,210 +267,165 @@ function POSPage() {
         printer.setAlignment?.(alignment);
         printer.setTextSize?.(size);
         printer.setTextStyle?.(bold ? 1 : 0);
-        printer.printText?.(`${text}\n`, 0);
+        printer.printText?.(`${value}\n`, 0);
       };
 
       printText("REDDY'S KITCHEN", 1, 30, true);
-      printText(`TABLE ${selectedTable}`, 1, 24, true);
-      printText("POS BILL", 1, 22, false);
-      printText(new Date().toLocaleString(), 1, 18, false);
-      printText("--------------------------------", 0, 20, false);
+      printText("TAKEAWAY BILL", 1, 24, true);
 
-      const columnWidths = [20, 5, 7];
-      const columnAlignments = [0, 1, 2];
-      const columnSizes = [20, 20, 20];
+      printText(
+        customerName.trim() || "Walk-in Customer",
+        1,
+        19
+      );
+
+      if (phone.trim()) {
+        printText(phone.trim(), 1, 18);
+      }
+
+      printText(
+        new Date().toLocaleString(),
+        1,
+        17
+      );
+
+      printText("--------------------------------", 0, 20);
+
+      const widths = [20, 5, 7];
+      const alignments = [0, 1, 2];
+      const sizes = [20, 20, 20];
 
       if (typeof printer.printColumnsText === "function") {
         printer.printColumnsText(
           ["ITEM", "QTY", "AMOUNT"],
-          columnWidths,
-          columnAlignments,
+          widths,
+          alignments,
           384,
-          columnSizes
+          sizes
         );
 
         printer.printAndLineFeed?.();
 
-        for (const item of billItems) {
-          const amount = Number(item.price) * item.quantity;
-          const name = String(item.name).replace(/\s+/g, " ").trim();
+        for (const item of items) {
+          const amount =
+            Number(item.price) * item.quantity;
+
+          const name = String(item.name)
+            .replace(/\s+/g, " ")
+            .trim();
+
           const safeName =
-            name.length > 20 ? `${name.slice(0, 19)}…` : name;
+            name.length > 20
+              ? `${name.slice(0, 19)}…`
+              : name;
 
           printer.printColumnsText(
-            [safeName, String(item.quantity), `₹${amount.toFixed(2)}`],
-            columnWidths,
-            columnAlignments,
+            [
+              safeName,
+              String(item.quantity),
+              `₹${amount.toFixed(2)}`,
+            ],
+            widths,
+            alignments,
             384,
-            columnSizes
+            sizes
           );
 
           printer.printAndLineFeed?.();
         }
       } else {
-        for (const item of billItems) {
-          const amount = Number(item.price) * item.quantity;
-          const name = String(item.name)
-            .replace(/\s+/g, " ")
-            .trim()
-            .slice(0, 20);
-
-          printText(name, 0, 20, false);
+        for (const item of items) {
           printText(
-            `Qty: ${item.quantity}    ₹${amount.toFixed(2)}`,
+            `${String(item.name).slice(0, 20)} × ${item.quantity}`,
             0,
-            20,
-            false
+            19
+          );
+
+          printText(
+            `₹${(
+              Number(item.price) * item.quantity
+            ).toFixed(2)}`,
+            2,
+            19
           );
         }
       }
 
-      printText("--------------------------------", 0, 20, false);
+      printText("--------------------------------", 0, 20);
 
-      if (typeof printer.printColumnsText === "function") {
-        printer.printColumnsText(
-          ["TOTAL", "", `₹${billTotal.toFixed(2)}`],
-          [20, 5, 7],
-          [0, 1, 2],
-          384,
-          [24, 24, 24]
-        );
-        printer.printAndLineFeed?.();
-      } else {
-        printText(`TOTAL: ₹${billTotal.toFixed(2)}`, 2, 26, true);
-      }
+      printText(
+        `TOTAL: ₹${total.toFixed(2)}`,
+        2,
+        26,
+        true
+      );
 
-      printText("--------------------------------", 0, 20, false);
+      printText("--------------------------------", 0, 20);
       printText("Thank you!", 1, 22, true);
-      printText("Visit again.", 1, 20, false);
+      printText("Visit again.", 1, 20);
 
-      // Feed paper after printing, as in the existing working integration.
       printer.printAndFeedPaper?.(100);
 
-      toast.success("Bill sent to iMin printer.");
+      toast.success("Takeaway bill sent to iMin printer.");
     } catch (error) {
-      console.error("iMin print error:", error);
-      toast.error("Unable to print the bill on the iMin printer.");
+      console.error("Takeaway print error:", error);
+      toast.error("Unable to print takeaway bill.");
     }
   }
 
-  if (loading) return <Loading />;
-
   return (
-    <AdminLayout title="POS Billing">
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_420px] gap-6 text-[#fff3e5]">
-        <section>
-          <div className="mb-5">
-            <h1 className="text-2xl font-bold">Tables</h1>
-            <p className="text-[#c8aeb4] text-sm mt-1">
-              Orders from multiple phones at the same table are combined here.
+    <section className="mt-8 bg-[#35101a] border border-[#713044] rounded-2xl p-5 sm:p-6 text-[#fff3e5]">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+        <div>
+          <div className="flex items-center gap-2">
+            <ShoppingCart className="text-[#e7bd68]" />
+            <h2 className="text-2xl font-black">
+              Takeaway POS
+            </h2>
+          </div>
+
+          <p className="text-[#c8aeb4] text-sm mt-1">
+            Create takeaway orders without selecting or occupying a table.
+          </p>
+        </div>
+
+        <span className="rounded-full px-3 py-2 text-xs font-bold bg-[#650d1c] border border-[#a13a50] text-[#e7bd68]">
+          TAKEAWAY
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-5">
+        <div>
+          <div className="relative mb-4">
+            <Search
+              size={18}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#c8aeb4]"
+            />
+
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search takeaway menu..."
+              className="w-full bg-[#250910] border border-[#713044] rounded-xl py-3 pl-10 pr-4 text-sm text-white placeholder:text-[#a98b93] outline-none focus:border-[#e7bd68]"
+            />
+          </div>
+
+          {loading ? (
+            <p className="text-center text-[#c8aeb4] py-10">
+              Loading menu...
             </p>
-          </div>
-
-          <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-            {tableGroups.map((group) => {
-              const occupied = group.orders.length > 0;
-              const selected = selectedTable === group.table;
-              const paid = occupied && group.unpaid === 0;
-
-              return (
-                <button
-                  key={group.table}
-                  type="button"
-                  onClick={() => {
-                    setSelectedTable(group.table);
-                    setDraftItems([]);
-                    setAddItemMode(false);
-                  }}
-                  className={`rounded-2xl p-4 text-left border min-h-28 transition ${
-                    selected
-                      ? "border-[#e7bd68] bg-[#c8102e]/30 ring-1 ring-[#e7bd68]"
-                      : occupied
-                        ? paid
-                          ? "border-green-700 bg-green-950/30"
-                          : "border-[#a87837] bg-[#451421]"
-                        : "border-[#713044] bg-[#35101a] hover:bg-[#451421]"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <Table2 size={20} className="text-[#e7bd68]" />
-                    <span className="text-[10px] font-bold tracking-wide">
-                      {occupied
-                        ? paid
-                          ? "PAID"
-                          : "ACTIVE"
-                        : "AVAILABLE"}
-                    </span>
-                  </div>
-
-                  <div className="text-xl font-bold mt-4">
-                    Table {group.table}
-                  </div>
-
-                  {occupied && (
-                    <div className="text-xs text-[#c8aeb4] mt-1">
-                      {group.orders.length} order
-                      {group.orders.length === 1 ? "" : "s"}
-                    </div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="mt-8 bg-[#35101a] border border-[#713044] rounded-2xl p-5">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-xl font-bold">POS Menu</h2>
-                <p className="text-[#c8aeb4] text-sm">
-                  4 × 4 quick-order layout
-                </p>
-              </div>
-
-              {selectedTable && (
-                <span className="bg-[#650d1c] border border-[#713044] px-3 py-2 rounded-lg text-sm">
-                  Table {selectedTable}
-                </span>
-              )}
-            </div>
-
-            <div className="relative mb-4">
-              <Search
-                size={18}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#c8aeb4]"
-              />
-
-              <input
-                type="text"
-                value={menuSearch}
-                onChange={(event) => setMenuSearch(event.target.value)}
-                placeholder="Search menu items..."
-                className="w-full bg-[#250910] border border-[#713044] rounded-xl py-3 pl-10 pr-10 text-sm text-white placeholder:text-[#a98b93] outline-none focus:border-[#e7bd68]"
-              />
-
-              {menuSearch && (
-                <button
-                  type="button"
-                  onClick={() => setMenuSearch("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#c8aeb4] hover:text-white"
-                  aria-label="Clear menu search"
-                >
-                  <X size={17} />
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 max-h-[650px] overflow-y-auto pr-1">
-              {visibleMenu.map((item) => (
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 max-h-[560px] overflow-y-auto pr-1">
+              {availableMenu.map((item) => (
                 <button
                   key={item.id}
                   type="button"
-                  disabled={!selectedTable}
-                  onClick={() => addDraftItem(item)}
-                  className="bg-[#451421] border border-[#713044] hover:border-[#e7bd68] hover:bg-[#650d1c] disabled:opacity-40 disabled:cursor-not-allowed rounded-xl p-3 text-left min-h-36 transition"
+                  disabled={processing}
+                  onClick={() => addItem(item)}
+                  className="bg-[#451421] border border-[#713044] hover:border-[#e7bd68] hover:bg-[#650d1c] disabled:opacity-40 rounded-xl p-3 text-left min-h-32 transition"
                 >
-                  <div className="h-16 rounded-lg bg-gradient-to-br from-[#650d1c] to-[#c8102e] flex items-center justify-center text-3xl">
-                    🍽️
+                  <div className="h-14 rounded-lg bg-gradient-to-br from-[#650d1c] to-[#c8102e] flex items-center justify-center text-3xl">
+                    🍱
                   </div>
 
                   <div className="font-bold text-sm mt-2 line-clamp-2">
@@ -723,353 +438,169 @@ function POSPage() {
                 </button>
               ))}
 
-              {visibleMenu.length === 0 && (
+              {availableMenu.length === 0 && (
                 <div className="col-span-full py-10 text-center text-[#c8aeb4]">
                   No available menu items found.
                 </div>
               )}
             </div>
+          )}
+        </div>
+
+        <aside className="bg-[#250910] border border-[#713044] rounded-2xl p-4 sm:p-5 h-fit">
+          <h3 className="text-xl font-bold mb-4">
+            Takeaway Cart
+          </h3>
+
+          <div className="space-y-3">
+            <input
+              value={customerName}
+              onChange={(event) =>
+                setCustomerName(event.target.value)
+              }
+              placeholder="Customer name (optional)"
+              disabled={processing}
+              className="w-full bg-[#16060b] border border-[#713044] rounded-lg px-3 py-3 text-sm text-white placeholder:text-[#a98b93] outline-none focus:border-[#e7bd68]"
+            />
+
+            <input
+              type="tel"
+              value={phone}
+              onChange={(event) =>
+                setPhone(event.target.value)
+              }
+              placeholder="Phone number (optional)"
+              disabled={processing}
+              className="w-full bg-[#16060b] border border-[#713044] rounded-lg px-3 py-3 text-sm text-white placeholder:text-[#a98b93] outline-none focus:border-[#e7bd68]"
+            />
           </div>
-        </section>
 
-        <aside className="bg-[#35101a] border border-[#713044] rounded-2xl p-5 h-fit xl:sticky xl:top-5">
-          {!selectedTable ? (
-            <div className="py-20 text-center text-[#c8aeb4]">
-              <ShoppingCart size={42} className="mx-auto mb-4 text-[#e7bd68]" />
-              <p>Select a table to open its bill.</p>
-            </div>
-          ) : (
-            <>
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-2xl font-bold">
-                    Table {selectedTable}
-                  </h2>
-                  <p className="text-[#c8aeb4] text-sm">Combined bill</p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedTable(null);
-                    setDraftItems([]);
-                    setAddItemMode(false);
-                  }}
-                  className="p-2 rounded-lg hover:bg-[#650d1c]"
-                  aria-label="Close selected table"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-
-              <button
-                type="button"
-                disabled={
-                  processing ||
-                  addingItem ||
-                  Boolean(
-                    currentGroup &&
-                    currentGroup.orders.length > 0 &&
-                    currentGroup.orders.every(
-                      (order) => order.paymentStatus === "Paid"
-                    )
-                  )
-                }
-                onClick={() => {
-                  setAddItemMode(true);
-                  setAddItem(null);
-                  setAddItemQuantity(1);
-                  setAddItemSearch("");
-                }}
-                className="w-full mt-5 bg-[#c8102e] hover:bg-[#e11d3f] disabled:bg-[#650d1c] py-3 rounded-xl font-bold transition"
+          <div className="mt-5 space-y-3 max-h-72 overflow-y-auto">
+            {items.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between gap-3 border-b border-[#713044]/60 pb-3"
               >
-                <Plus size={17} className="inline mr-2" />
-                Add Item
-              </button>
+                <div className="min-w-0">
+                  <p className="font-semibold text-sm">
+                    {item.name}
+                  </p>
 
-              {addItemMode && (
-                <div className="mt-4 bg-[#250910] border border-[#a13a50] rounded-xl p-4">
-                  <div className="flex items-center justify-between mb-4">
-                    <div>
-                      <div className="text-lg font-bold">
-                        Add Item to Table {selectedTable}
-                      </div>
-                      <div className="text-xs text-[#c8aeb4] mt-1">
-                        {currentGroup && currentGroup.orders.length > 0
-                          ? "This creates a new kitchen batch on the existing order."
-                          : "Add another item directly to this POS bill."}
-                      </div>
-                    </div>
+                  <p className="text-xs text-[#c8aeb4]">
+                    ₹{Number(item.price).toFixed(2)} × {item.quantity}
+                  </p>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAddItemMode(false);
-                        setAddItem(null);
-                        setAddItemQuantity(1);
-                        setAddItemSearch("");
-                      }}
-                      className="p-1 rounded-lg hover:bg-[#451421]"
-                      disabled={addingItem}
-                    >
-                      <X size={18} />
-                    </button>
-                  </div>
-
-                  <div className="relative mb-3">
-                    <Search
-                      size={17}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-[#c8aeb4]"
-                    />
-
-                    <input
-                      type="text"
-                      value={addItemSearch}
-                      onChange={(event) =>
-                        setAddItemSearch(event.target.value)
-                      }
-                      placeholder="Search item to add..."
-                      className="w-full bg-[#16060b] border border-[#713044] rounded-lg py-2.5 pl-9 pr-9 text-sm text-white outline-none focus:border-[#e7bd68]"
-                      disabled={addingItem}
-                    />
-
-                    {addItemSearch && (
-                      <button
-                        type="button"
-                        onClick={() => setAddItemSearch("")}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#c8aeb4]"
-                        aria-label="Clear add-item search"
-                        disabled={addingItem}
-                      >
-                        <X size={16} />
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1">
-                    {visibleAddItemMenu.map((item) => {
-                      const selected =
-                        String(addItem?.id) === String(item.id);
-
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          disabled={addingItem}
-                          onClick={() => {
-                            setAddItem(item);
-                            setAddItemQuantity(1);
-                          }}
-                          className={`rounded-lg p-3 text-left border transition ${
-                            selected
-                              ? "border-[#e7bd68] bg-[#c8102e]/30"
-                              : "border-[#713044] bg-[#35101a] hover:bg-[#451421]"
-                          }`}
-                        >
-                          <div className="font-bold text-sm line-clamp-2">
-                            {item.name}
-                          </div>
-                          <div className="text-[#e7bd68] text-sm font-bold mt-1">
-                            ₹{item.price}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {visibleAddItemMenu.length === 0 && (
-                    <p className="text-sm text-[#c8aeb4] py-4 text-center">
-                      No matching available items.
-                    </p>
-                  )}
-
-                  {addItem && (
-                    <div className="mt-4 bg-[#16060b] rounded-xl p-3">
-                      <div className="text-sm text-[#c8aeb4]">
-                        Selected item
-                      </div>
-
-                      <div className="font-bold mt-1">{addItem.name}</div>
-
-                      <div className="flex items-center justify-between mt-3">
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={addingItem || addItemQuantity <= 1}
-                            onClick={() =>
-                              setAddItemQuantity((quantity) =>
-                                Math.max(1, quantity - 1)
-                              )
-                            }
-                            className="w-10 h-10 rounded-lg bg-[#451421] hover:bg-[#650d1c] disabled:opacity-40 font-bold"
-                          >
-                            <Minus size={15} className="mx-auto" />
-                          </button>
-
-                          <span className="w-8 text-center font-bold">
-                            {addItemQuantity}
-                          </span>
-
-                          <button
-                            type="button"
-                            disabled={addingItem}
-                            onClick={() =>
-                              setAddItemQuantity((quantity) => quantity + 1)
-                            }
-                            className="w-10 h-10 rounded-lg bg-[#451421] hover:bg-[#650d1c] disabled:opacity-40 font-bold"
-                          >
-                            <Plus size={15} className="mx-auto" />
-                          </button>
-                        </div>
-
-                        <div className="text-[#e7bd68] font-bold">
-                          ₹
-                          {(
-                            Number(addItem.price) * addItemQuantity
-                          ).toFixed(2)}
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={addingItem}
-                        onClick={addItemToExistingOrder}
-                        className="w-full mt-4 bg-[#c8102e] hover:bg-[#e11d3f] disabled:bg-[#650d1c] py-3 rounded-xl font-bold"
-                      >
-                        {addingItem ? "Adding..." : "Add to Existing Order"}
-                      </button>
-                    </div>
-                  )}
+                  <p className="text-[#e7bd68] text-sm font-bold">
+                    ₹{(
+                      Number(item.price) * item.quantity
+                    ).toFixed(2)}
+                  </p>
                 </div>
-              )}
 
-              {currentGroup && currentGroup.orders.length > 0 && (
-                <div className="mt-5 bg-[#250910] rounded-xl p-4">
-                  <div className="text-xs uppercase tracking-wide text-[#c8aeb4] mb-3">
-                    QR orders combined: {currentGroup.orders.length}
-                  </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    disabled={processing || item.quantity <= 1}
+                    onClick={() =>
+                      changeQuantity(String(item.id), -1)
+                    }
+                    className="w-8 h-8 rounded-lg bg-[#451421] disabled:opacity-40 font-bold"
+                  >
+                    −
+                  </button>
 
-                  <div className="space-y-3 max-h-64 overflow-y-auto">
-                    {currentGroup.items.map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex justify-between gap-3 text-sm"
-                      >
-                        <span>
-                          {item.name} × {item.quantity}
-                        </span>
-                        <span className="whitespace-nowrap">
-                          ₹
-                          {(
-                            Number(item.price) * item.quantity
-                          ).toFixed(2)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                  <span className="w-6 text-center text-sm font-bold">
+                    {item.quantity}
+                  </span>
+
+                  <button
+                    type="button"
+                    disabled={processing}
+                    onClick={() =>
+                      changeQuantity(String(item.id), 1)
+                    }
+                    className="w-8 h-8 rounded-lg bg-[#451421] disabled:opacity-40 font-bold"
+                  >
+                    +
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={processing}
+                    onClick={() => removeItem(String(item.id))}
+                    className="w-8 h-8 rounded-lg text-red-300 hover:bg-red-950/50"
+                    aria-label={`Remove ${item.name}`}
+                  >
+                    <Trash2 size={16} />
+                  </button>
                 </div>
-              )}
-
-              {draftItems.length > 0 && (
-                <div className="mt-4 bg-[#451421] border border-[#a13a50] rounded-xl p-4">
-                  <div className="text-xs uppercase tracking-wide text-[#e7bd68] mb-3">
-                    POS items
-                  </div>
-
-                  <div className="space-y-3">
-                    {draftItems.map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex items-center justify-between gap-2 text-sm"
-                      >
-                        <span>
-                          {item.name} × {item.quantity}
-                        </span>
-
-                        <button
-                          type="button"
-                          onClick={() => removeDraftItem(String(item.id))}
-                          className="text-red-300 hover:text-white p-1"
-                          aria-label={`Remove one ${item.name}`}
-                        >
-                          <Trash2 size={17} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="border-t border-[#713044] mt-5 pt-5 flex justify-between text-2xl font-bold">
-                <span>TOTAL</span>
-                <span className="text-[#e7bd68]">
-                  ₹{billTotal.toFixed(2)}
-                </span>
               </div>
+            ))}
 
-              <div className="grid grid-cols-2 gap-3 mt-5">
-                <button
-                  type="button"
-                  disabled={processing || billTotal <= 0}
-                  onClick={() => completePayment("Cash")}
-                  className="flex items-center justify-center gap-2 bg-green-700 hover:bg-green-600 disabled:bg-[#650d1c] py-4 rounded-xl font-bold"
-                >
-                  <Banknote size={19} />
-                  Cash
-                </button>
+            {items.length === 0 && (
+              <p className="text-center text-[#c8aeb4] text-sm py-8">
+                Select menu items to start a takeaway order.
+              </p>
+            )}
+          </div>
 
-                <button
-                  type="button"
-                  disabled={processing || billTotal <= 0}
-                  onClick={() => completePayment("UPI")}
-                  className="flex items-center justify-center gap-2 bg-[#8c263e] hover:bg-[#a8324d] disabled:bg-[#650d1c] py-4 rounded-xl font-bold"
-                >
-                  <CreditCard size={19} />
-                  UPI
-                </button>
-              </div>
+          <div className="border-t border-[#713044] mt-4 pt-4 flex justify-between text-xl font-black">
+            <span>TOTAL</span>
+            <span className="text-[#e7bd68]">
+              ₹{total.toFixed(2)}
+            </span>
+          </div>
 
-              <div className="grid grid-cols-2 gap-3 mt-3">
-                <button
-                  type="button"
-                  disabled={processing || billItems.length === 0}
-                  onClick={printBill}
-                  className="flex items-center justify-center gap-2 bg-[#fff3e5] text-[#250910] hover:bg-white disabled:bg-[#650d1c] disabled:text-[#c8aeb4] py-3 rounded-xl font-bold"
-                >
-                  <Printer size={18} />
-                  Print
-                </button>
+          <div className="grid grid-cols-2 gap-3 mt-4">
+            <button
+              type="button"
+              disabled={processing || total <= 0}
+              onClick={() => completePayment("Cash")}
+              className="flex items-center justify-center gap-2 bg-green-700 hover:bg-green-600 disabled:bg-[#650d1c] py-3 rounded-xl font-bold"
+            >
+              <Banknote size={18} />
+              Cash
+            </button>
 
-                <button
-                  type="button"
-                  disabled={
-                    processing ||
-                    !currentGroup ||
-                    currentGroup.unpaid > 0
-                  }
-                  onClick={clearSelectedTable}
-                  className="flex items-center justify-center gap-2 bg-[#c8102e] hover:bg-[#e11d3f] disabled:bg-[#650d1c] py-3 rounded-xl font-bold"
-                >
-                  <CheckCircle2 size={18} />
-                  Clear Table
-                </button>
-              </div>
+            <button
+              type="button"
+              disabled={processing || total <= 0}
+              onClick={() => completePayment("UPI")}
+              className="flex items-center justify-center gap-2 bg-[#8c263e] hover:bg-[#a8324d] disabled:bg-[#650d1c] py-3 rounded-xl font-bold"
+            >
+              <CreditCard size={18} />
+              UPI
+            </button>
+          </div>
 
-              {draftItems.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setDraftItems([])}
-                  className="w-full mt-3 text-sm text-[#c8aeb4] hover:text-white py-2"
-                >
-                  Clear POS items
-                </button>
-              )}
-            </>
+          <button
+            type="button"
+            disabled={processing || items.length === 0}
+            onClick={printBill}
+            className="w-full mt-3 flex items-center justify-center gap-2 bg-[#fff3e5] text-[#250910] hover:bg-white disabled:bg-[#650d1c] disabled:text-[#c8aeb4] py-3 rounded-xl font-bold"
+          >
+            <Printer size={18} />
+            Print Takeaway Bill
+          </button>
+
+          <button
+            type="button"
+            disabled={processing || items.length === 0}
+            onClick={() => setItems([])}
+            className="w-full mt-2 text-sm text-[#c8aeb4] hover:text-white py-2"
+          >
+            Clear takeaway cart
+          </button>
+
+          {processing && (
+            <p className="text-center text-xs text-[#e7bd68] mt-2">
+              Processing takeaway order...
+            </p>
           )}
         </aside>
       </div>
-    </AdminLayout>
+    </section>
   );
 }
 
-export default POSPage;
+export default TakeawayPOSSection;
