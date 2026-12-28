@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import {
   IndianRupee,
@@ -10,6 +10,7 @@ import {
   CalendarDays,
   Banknote,
   Smartphone,
+  Clock3,
 } from "lucide-react";
 
 import AdminLayout from "../../components/admin/AdminLayout";
@@ -17,33 +18,118 @@ import Loading from "../../components/ui/Loading";
 import { orderService } from "../../services/orderService";
 import type { Order } from "../../types/order";
 
-type ReportRange = "Today" | "7 Days" | "30 Days";
+type ReportRange = "Today" | "7 Days" | "30 Days" | "Monthly" | "All Time";
+
+function getMonthKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function getMonthLabel(monthKey: string) {
+  const [year, month] = monthKey.split("-").map(Number);
+
+  return new Date(year, month - 1, 1).toLocaleDateString("en-IN", {
+    month: "long",
+    year: "numeric",
+  });
+}
 
 function SalesReports() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [range, setRange] = useState<ReportRange>("Today");
+  const [selectedMonth, setSelectedMonth] = useState(getMonthKey(new Date()));
 
   useEffect(() => {
     const unsubscribe = orderService.subscribeToOrders((data) => {
       setOrders(data);
       setLoading(false);
     });
+
     return unsubscribe;
   }, []);
 
+  // Build the monthly selector from the earliest recorded order
+  // through the current month, including previous years.
+  const availableMonths = useMemo(() => {
+    const validDates = orders
+      .map((order) => new Date(order.createdAt))
+      .filter((date) => !Number.isNaN(date.getTime()));
+
+    const currentDate = new Date();
+    const earliestDate = validDates.length
+      ? new Date(
+          Math.min(...validDates.map((date) => date.getTime()))
+        )
+      : currentDate;
+
+    const start = new Date(
+      earliestDate.getFullYear(),
+      earliestDate.getMonth(),
+      1
+    );
+
+    const end = new Date(
+      currentDate.getFullYear(),
+      currentDate.getMonth(),
+      1
+    );
+
+    const months: string[] = [];
+
+    for (
+      const date = new Date(end);
+      date >= start;
+      date.setMonth(date.getMonth() - 1)
+    ) {
+      months.push(getMonthKey(date));
+    }
+
+    return months;
+  }, [orders]);
+
   const report = useMemo(() => {
     const now = new Date();
+
     const todayStart = new Date(now);
     todayStart.setHours(0, 0, 0, 0);
 
     const startDate = new Date(todayStart);
 
-    if (range === "7 Days") startDate.setDate(startDate.getDate() - 6);
-    if (range === "30 Days") startDate.setDate(startDate.getDate() - 29);
+    if (range === "7 Days") {
+      startDate.setDate(startDate.getDate() - 6);
+    }
+
+    if (range === "30 Days") {
+      startDate.setDate(startDate.getDate() - 29);
+    }
+
+    const [selectedYear, selectedMonthNumber] = selectedMonth
+      .split("-")
+      .map(Number);
+
+    const monthStart = new Date(
+      selectedYear,
+      selectedMonthNumber - 1,
+      1
+    );
+
+    const nextMonthStart = new Date(
+      selectedYear,
+      selectedMonthNumber,
+      1
+    );
 
     const rangeOrders = orders.filter((order) => {
       const date = new Date(order.createdAt);
+
+      if (Number.isNaN(date.getTime())) return false;
+
+      if (range === "All Time") return true;
+
+      if (range === "Monthly") {
+        return date >= monthStart && date < nextMonthStart;
+      }
+
       return date >= startDate && date <= now;
     });
 
@@ -55,7 +141,10 @@ function SalesReports() {
       (order) => order.status === "Completed"
     );
 
-    const revenue = paidOrders.reduce((sum, order) => sum + order.total, 0);
+    const revenue = paidOrders.reduce(
+      (sum, order) => sum + order.total,
+      0
+    );
 
     const cashOrders = paidOrders.filter(
       (order) => order.paymentMethod === "Cash"
@@ -66,11 +155,13 @@ function SalesReports() {
     );
 
     const cashRevenue = cashOrders.reduce(
-      (sum, order) => sum + order.total, 0
+      (sum, order) => sum + order.total,
+      0
     );
 
     const upiRevenue = upiOrders.reduce(
-      (sum, order) => sum + order.total, 0
+      (sum, order) => sum + order.total,
+      0
     );
 
     const averageOrder = paidOrders.length
@@ -110,7 +201,11 @@ function SalesReports() {
       const table = order.table.toString();
 
       if (!tableSales[table]) {
-        tableSales[table] = { table, orders: 0, revenue: 0 };
+        tableSales[table] = {
+          table,
+          orders: 0,
+          revenue: 0,
+        };
       }
 
       tableSales[table].orders += 1;
@@ -128,10 +223,20 @@ function SalesReports() {
 
     paidOrders.forEach((order) => {
       const date = new Date(order.createdAt);
-      const key = date.toISOString().split("T")[0];
+
+      // Use local calendar dates instead of UTC dates.
+      const key = [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, "0"),
+        String(date.getDate()).padStart(2, "0"),
+      ].join("-");
 
       if (!dailyData[key]) {
-        dailyData[key] = { date: key, revenue: 0, orders: 0 };
+        dailyData[key] = {
+          date: key,
+          revenue: 0,
+          orders: 0,
+        };
       }
 
       dailyData[key].revenue += order.total;
@@ -151,7 +256,8 @@ function SalesReports() {
     );
 
     const paymentPendingAmount = paymentPendingOrders.reduce(
-      (sum, order) => sum + order.total, 0
+      (sum, order) => sum + order.total,
+      0
     );
 
     const unclassifiedPaidOrders = paidOrders.filter(
@@ -161,7 +267,8 @@ function SalesReports() {
     );
 
     const unclassifiedPaidRevenue = unclassifiedPaidOrders.reduce(
-      (sum, order) => sum + order.total, 0
+      (sum, order) => sum + order.total,
+      0
     );
 
     return {
@@ -184,12 +291,13 @@ function SalesReports() {
       unclassifiedPaidOrders,
       unclassifiedPaidRevenue,
     };
-  }, [orders, range]);
+  }, [orders, range, selectedMonth]);
 
   const formatDate = (dateString: string) =>
     new Date(`${dateString}T00:00:00`).toLocaleDateString("en-IN", {
       day: "2-digit",
       month: "short",
+      year: "numeric",
     });
 
   const maxDailyRevenue = Math.max(
@@ -207,7 +315,7 @@ function SalesReports() {
   const statCard = (
     label: string,
     value: string | number,
-    icon: React.ReactNode,
+    icon: ReactNode,
     color: string,
     note?: string
   ) => (
@@ -218,8 +326,11 @@ function SalesReports() {
           <p className={`text-2xl sm:text-3xl font-bold mt-3 ${color}`}>
             {value}
           </p>
-          {note && <p className={`${muted} text-xs mt-2`}>{note}</p>}
+          {note && (
+            <p className={`${muted} text-xs mt-2`}>{note}</p>
+          )}
         </div>
+
         <div className="bg-[#250910] border border-[#713044] p-3 rounded-xl">
           {icon}
         </div>
@@ -227,35 +338,78 @@ function SalesReports() {
     </div>
   );
 
+  const reportDescription =
+    range === "Monthly"
+      ? getMonthLabel(selectedMonth)
+      : range === "All Time"
+        ? "Complete recorded history"
+        : range;
+
   return (
     <AdminLayout title="Sales Reports">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5 mb-8">
+      <div className="flex flex-col gap-5 mb-8">
         <div>
           <p className="text-[#e7bd68] text-xs font-bold tracking-[0.2em] uppercase mb-2">
             Business Intelligence
           </p>
+
           <h1 className="text-3xl font-bold text-[#fff3e5]">
             Sales Reports
           </h1>
+
           <p className={`${muted} mt-2`}>
             Track paid revenue and restaurant performance.
           </p>
         </div>
 
-        <div className="flex bg-[#250910] border border-[#713044] rounded-xl p-1">
-          {(["Today", "7 Days", "30 Days"] as ReportRange[]).map((option) => (
+        <div className="flex flex-wrap gap-2">
+          {(
+            ["Today", "7 Days", "30 Days", "Monthly", "All Time"] as ReportRange[]
+          ).map((option) => (
             <button
               key={option}
               onClick={() => setRange(option)}
-              className={`px-3 sm:px-4 py-2 rounded-lg text-sm font-semibold transition ${
+              className={`px-4 py-2.5 rounded-xl text-sm font-semibold transition ${
                 range === option
                   ? "bg-[#c8102e] text-white shadow-lg"
-                  : "text-[#c8aeb4] hover:text-[#fff3e5]"
+                  : "bg-[#250910] border border-[#713044] text-[#c8aeb4] hover:text-[#fff3e5]"
               }`}
             >
               {option}
             </button>
           ))}
+        </div>
+
+        {range === "Monthly" && (
+          <div className="bg-[#35101a] border border-[#713044] rounded-2xl p-4">
+            <label
+              htmlFor="sales-report-month"
+              className="block text-sm font-semibold text-[#e7bd68] mb-2"
+            >
+              Select Month and Year
+            </label>
+
+            <select
+              id="sales-report-month"
+              value={selectedMonth}
+              onChange={(event) => setSelectedMonth(event.target.value)}
+              className="w-full sm:max-w-xs bg-[#250910] border border-[#713044] text-[#fff3e5] rounded-xl px-4 py-3 outline-none focus:border-[#e7bd68]"
+            >
+              {availableMonths.map((month) => (
+                <option key={month} value={month}>
+                  {getMonthLabel(month)}
+                </option>
+              ))}
+            </select>
+
+            <p className={`${muted} text-xs mt-2`}>
+              Historical months are available from the earliest recorded order.
+            </p>
+          </div>
+        )}
+
+        <div className="text-sm text-[#e7bd68]">
+          Currently viewing: {reportDescription}
         </div>
       </div>
 
@@ -300,7 +454,7 @@ function SalesReports() {
         {statCard(
           "Still Active",
           report.activeOrders,
-          <ClockIcon />,
+          <Clock3 className="text-purple-300" />,
           "text-purple-300"
         )}
       </div>
@@ -312,6 +466,7 @@ function SalesReports() {
             <div className="bg-emerald-500/10 p-4 rounded-xl">
               <Banknote size={28} className="text-emerald-400" />
             </div>
+
             <div>
               <p className={muted}>Cash Revenue</p>
               <p className="text-3xl font-bold text-emerald-400 mt-1">
@@ -329,6 +484,7 @@ function SalesReports() {
             <div className="bg-blue-500/10 p-4 rounded-xl">
               <Smartphone size={28} className="text-blue-400" />
             </div>
+
             <div>
               <p className={muted}>UPI Revenue</p>
               <p className="text-3xl font-bold text-blue-400 mt-1">
@@ -348,6 +504,7 @@ function SalesReports() {
           <h3 className="font-bold text-orange-300">
             Payment Method Needs Attention
           </h3>
+
           <p className={`${muted} text-sm mt-2`}>
             {report.unclassifiedPaidOrders.length} paid orders worth ₹
             {report.unclassifiedPaidRevenue.toFixed(2)} do not have Cash or
@@ -362,10 +519,14 @@ function SalesReports() {
           <div className="bg-[#250910] border border-[#713044] p-3 rounded-xl">
             <CalendarDays className="text-[#e7bd68]" />
           </div>
+
           <div>
-            <h2 className="text-xl font-bold text-[#fff3e5]">Daily Sales</h2>
+            <h2 className="text-xl font-bold text-[#fff3e5]">
+              Daily Sales
+            </h2>
+
             <p className={`${muted} text-sm`}>
-              Paid revenue by day — {range}
+              Paid revenue by day — {reportDescription}
             </p>
           </div>
         </div>
@@ -385,15 +546,18 @@ function SalesReports() {
                     <span className="font-semibold text-[#fff3e5]">
                       {formatDate(day.date)}
                     </span>
+
                     <div className="text-right">
                       <span className="text-[#e7bd68] font-bold">
                         ₹{day.revenue.toFixed(2)}
                       </span>
+
                       <span className={`${muted} text-xs ml-2`}>
                         {day.orders} orders
                       </span>
                     </div>
                   </div>
+
                   <div className="h-4 bg-[#250910] rounded-full overflow-hidden">
                     <div
                       className="h-full bg-gradient-to-r from-[#8f1930] to-[#e7bd68] rounded-full transition-all duration-500"
@@ -414,11 +578,15 @@ function SalesReports() {
             <div className="bg-[#250910] border border-[#713044] p-3 rounded-xl">
               <Trophy className="text-[#e7bd68]" />
             </div>
+
             <div>
               <h2 className="text-xl font-bold text-[#fff3e5]">
                 Best-Selling Items
               </h2>
-              <p className={`${muted} text-sm`}>Based on paid orders</p>
+
+              <p className={`${muted} text-sm`}>
+                Based on paid orders
+              </p>
             </div>
           </div>
 
@@ -436,14 +604,17 @@ function SalesReports() {
                   <div className="w-9 h-9 shrink-0 rounded-full bg-[#451421] text-[#e7bd68] flex items-center justify-center font-bold">
                     {index + 1}
                   </div>
+
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold text-[#fff3e5] truncate">
                       {item.name}
                     </p>
+
                     <p className={`${muted} text-sm`}>
                       {item.quantity} sold
                     </p>
                   </div>
+
                   <p className="font-bold text-[#e7bd68] whitespace-nowrap">
                     ₹{item.revenue.toFixed(2)}
                   </p>
@@ -458,11 +629,15 @@ function SalesReports() {
             <div className="bg-[#250910] border border-[#713044] p-3 rounded-xl">
               <Table2 className="text-blue-400" />
             </div>
+
             <div>
               <h2 className="text-xl font-bold text-[#fff3e5]">
                 Table Performance
               </h2>
-              <p className={`${muted} text-sm`}>Paid revenue by table</p>
+
+              <p className={`${muted} text-sm`}>
+                Paid revenue by table
+              </p>
             </div>
           </div>
 
@@ -480,14 +655,17 @@ function SalesReports() {
                   <div className="w-9 h-9 shrink-0 rounded-full bg-[#451421] text-[#e7bd68] flex items-center justify-center font-bold">
                     {index + 1}
                   </div>
+
                   <div className="flex-1">
                     <p className="font-semibold text-[#fff3e5]">
                       Table #{table.table}
                     </p>
+
                     <p className={`${muted} text-sm`}>
                       {table.orders} paid orders
                     </p>
                   </div>
+
                   <p className="font-bold text-emerald-400 whitespace-nowrap">
                     ₹{table.revenue.toFixed(2)}
                   </p>
@@ -537,6 +715,7 @@ function SalesReports() {
               className="bg-[#250910]/70 border border-[#713044]/60 rounded-xl p-4"
             >
               <p className={`${muted} text-sm`}>{item.label}</p>
+
               <p className={`text-2xl font-bold mt-2 ${item.color}`}>
                 {item.value}
               </p>
@@ -546,10 +725,6 @@ function SalesReports() {
       </div>
     </AdminLayout>
   );
-}
-
-function ClockIcon() {
-  return <TrendingUp className="text-purple-300" />;
 }
 
 export default SalesReports;
