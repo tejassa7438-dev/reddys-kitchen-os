@@ -17,6 +17,14 @@ const initialForm: MenuFormData = {
   image: "",
   available: true,
   featured: false,
+
+  timeScheduleEnabled: false,
+  startTime: "12:00",
+  endTime: "14:00",
+
+  dateScheduleEnabled: false,
+  startDate: "",
+  endDate: "",
 };
 
 function MenuManagement() {
@@ -131,17 +139,28 @@ function MenuManagement() {
   useEffect(() => {
     if (editingItem) {
       setForm({
-        name: editingItem.name,
-        category: editingItem.category,
-        description:
-          editingItem.description,
-        price: editingItem.price,
-        image: editingItem.image,
-        available:
-          editingItem.available,
-        featured:
-          editingItem.featured,
-      });
+  name: editingItem.name,
+  category: editingItem.category,
+  description: editingItem.description,
+  price: editingItem.price,
+  image: editingItem.image,
+  available: editingItem.available,
+  featured: editingItem.featured,
+
+  timeScheduleEnabled:
+    editingItem.timeScheduleEnabled ?? false,
+  startTime:
+    editingItem.startTime ?? "12:00",
+  endTime:
+    editingItem.endTime ?? "14:00",
+
+  dateScheduleEnabled:
+    editingItem.dateScheduleEnabled ?? false,
+  startDate:
+    editingItem.startDate ?? "",
+  endDate:
+    editingItem.endDate ?? "",
+});
     } else {
       setForm(initialForm);
     }
