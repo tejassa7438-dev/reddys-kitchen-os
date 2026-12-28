@@ -46,6 +46,7 @@ function CategoryTabs({ selected, onSelect }: Props) {
         pb-3
         scrollbar-hide
         items-center
+        px-1
       "
       role="group"
       aria-label="Menu categories"
@@ -60,20 +61,23 @@ function CategoryTabs({ selected, onSelect }: Props) {
             aria-pressed={isSelected}
             onClick={() => onSelect(cat)}
             className={`
-              px-5 py-2.5
+              px-5 py-3
               rounded-full
               whitespace-nowrap
-              text-sm font-semibold
+              text-sm font-bold
               border
               transition-all duration-200
               active:scale-95
               ${
                 isSelected
-                  ? "bg-gradient-to-r from-red-700 to-red-600 text-white border-red-400/40 shadow-lg shadow-red-950/40"
-                  : "bg-[#35101a] text-[#c8aeb4] border-[#713044] hover:border-[#e7bd68]/60 hover:text-[#fff3e5]"
+                  ? "bg-gradient-to-r from-[#a5102b] to-[#c8102e] text-white border-[#e7bd68]/60 shadow-lg shadow-red-950/40"
+                  : "bg-[#35101a] text-[#c8aeb4] border-[#713044] hover:bg-[#451421] hover:border-[#e7bd68]/60 hover:text-[#fff3e5]"
               }
             `}
           >
+            {isSelected && (
+              <span className="text-[#e7bd68] mr-2">✦</span>
+            )}
             {cat}
           </button>
         );
