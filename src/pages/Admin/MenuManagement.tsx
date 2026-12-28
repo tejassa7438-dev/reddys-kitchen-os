@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 
@@ -32,17 +33,10 @@ function MenuManagement() {
   // MENU STATE
   // =========================================
 
-  const [items, setItems] =
-    useState<MenuItem[]>([]);
-
-  const [loading, setLoading] =
-    useState(true);
-
-  const [search, setSearch] =
-    useState("");
-
-  const [category, setCategory] =
-    useState("All");
+  const [items, setItems] = useState<MenuItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("All");
 
   // =========================================
   // EDIT ITEM STATE
@@ -52,9 +46,9 @@ function MenuManagement() {
     useState<MenuItem | null>(null);
 
   const [form, setForm] =
-    useState<MenuFormData>(
-      initialForm
-    );
+    useState<MenuFormData>(initialForm);
+
+  const [saving, setSaving] = useState(false);
 
   // =========================================
   // CATEGORY STATE
@@ -74,57 +68,42 @@ function MenuManagement() {
     let categoriesSynced = false;
 
     const unsubscribeMenu =
-      menuService.subscribe(
-        async (data) => {
-          setItems(data);
-          setLoading(false);
+      menuService.subscribe(async (data) => {
+        setItems(data);
+        setLoading(false);
 
-          // Sync existing menu categories
-          // into Firestore once per page load.
+        if (!categoriesSynced) {
+          categoriesSynced = true;
 
-          if (!categoriesSynced) {
-            categoriesSynced = true;
+          const existingCategories =
+            Array.from(
+              new Set(
+                data
+                  .map((item) => item.category.trim())
+                  .filter((value) => value.length > 0)
+              )
+            );
 
-            const existingCategories =
-              Array.from(
-                new Set(
-                  data
-                    .map((item) =>
-                      item.category.trim()
-                    )
-                    .filter(
-                      (value) =>
-                        value.length > 0
-                    )
-                )
+          for (const existingCategory of existingCategories) {
+            try {
+              await categoryService.addCategory(
+                existingCategory
               );
-
-            for (
-              const existingCategory
-              of existingCategories
-            ) {
-              try {
-                await categoryService.addCategory(
-                  existingCategory
-                );
-              } catch (error) {
-                console.error(
-                  "Failed to sync category:",
-                  existingCategory,
-                  error
-                );
-              }
+            } catch (error) {
+              console.error(
+                "Failed to sync category:",
+                existingCategory,
+                error
+              );
             }
           }
         }
-      );
+      });
 
     const unsubscribeCategories =
-      categoryService.subscribe(
-        (data) => {
-          setManagedCategories(data);
-        }
-      );
+      categoryService.subscribe((data) => {
+        setManagedCategories(data);
+      });
 
     return () => {
       unsubscribeMenu();
@@ -139,48 +118,46 @@ function MenuManagement() {
   useEffect(() => {
     if (editingItem) {
       setForm({
-  name: editingItem.name,
-  category: editingItem.category,
-  description: editingItem.description,
-  price: editingItem.price,
-  image: editingItem.image,
-  available: editingItem.available,
-  featured: editingItem.featured,
+        name: editingItem.name,
+        category: editingItem.category,
+        description: editingItem.description,
+        price: editingItem.price,
+        image: editingItem.image,
+        available: editingItem.available,
+        featured: editingItem.featured,
 
-  timeScheduleEnabled:
-    editingItem.timeScheduleEnabled ?? false,
-  startTime:
-    editingItem.startTime ?? "12:00",
-  endTime:
-    editingItem.endTime ?? "14:00",
+        timeScheduleEnabled:
+          editingItem.timeScheduleEnabled ?? false,
 
-  dateScheduleEnabled:
-    editingItem.dateScheduleEnabled ?? false,
-  startDate:
-    editingItem.startDate ?? "",
-  endDate:
-    editingItem.endDate ?? "",
-});
+        startTime:
+          editingItem.startTime ?? "12:00",
+
+        endTime:
+          editingItem.endTime ?? "14:00",
+
+        dateScheduleEnabled:
+          editingItem.dateScheduleEnabled ?? false,
+
+        startDate:
+          editingItem.startDate ?? "",
+
+        endDate:
+          editingItem.endDate ?? "",
+      });
     } else {
-      setForm(initialForm);
+      setForm({ ...initialForm });
     }
   }, [editingItem]);
 
   // =========================================
-  // COMBINE FIRESTORE CATEGORIES
-  // + EXISTING ITEM CATEGORIES
+  // COMBINE CATEGORIES
   // =========================================
 
   const categories = useMemo(() => {
     const itemCategories =
       items
-        .map((item) =>
-          item.category.trim()
-        )
-        .filter(
-          (value) =>
-            value.length > 0
-        );
+        .map((item) => item.category.trim())
+        .filter((value) => value.length > 0);
 
     const combined = [
       ...managedCategories,
@@ -191,8 +168,7 @@ function MenuManagement() {
     const seen = new Set<string>();
 
     for (const value of combined) {
-      const normalized =
-        value.toLowerCase();
+      const normalized = value.toLowerCase();
 
       if (!seen.has(normalized)) {
         seen.add(normalized);
@@ -200,14 +176,8 @@ function MenuManagement() {
       }
     }
 
-    return [
-      "All",
-      ...uniqueCategories,
-    ];
-  }, [
-    items,
-    managedCategories,
-  ]);
+    return ["All", ...uniqueCategories];
+  }, [items, managedCategories]);
 
   // =========================================
   // FILTER ITEMS
@@ -218,32 +188,23 @@ function MenuManagement() {
       const matchesSearch =
         item.name
           .toLowerCase()
-          .includes(
-            search.toLowerCase()
-          );
+          .includes(search.toLowerCase());
 
       const matchesCategory =
         category === "All" ||
         item.category === category;
 
-      return (
-        matchesSearch &&
-        matchesCategory
-      );
+      return matchesSearch && matchesCategory;
     });
-  }, [
-    items,
-    search,
-    category,
-  ]);
+  }, [items, search, category]);
 
   // =========================================
-  // RESET ITEM FORM
+  // RESET FORM
   // =========================================
 
   const resetForm = () => {
     setEditingItem(null);
-    setForm(initialForm);
+    setForm({ ...initialForm });
   };
 
   // =========================================
@@ -251,13 +212,10 @@ function MenuManagement() {
   // =========================================
 
   const addCategory = async () => {
-    const cleanName =
-      categoryName.trim();
+    const cleanName = categoryName.trim();
 
     if (!cleanName) {
-      toast.error(
-        "Enter category name"
-      );
+      toast.error("Enter category name");
       return;
     }
 
@@ -265,33 +223,22 @@ function MenuManagement() {
       categories.some(
         (cat) =>
           cat !== "All" &&
-          cat.toLowerCase() ===
-            cleanName.toLowerCase()
+          cat.toLowerCase() === cleanName.toLowerCase()
       );
 
     if (alreadyExists) {
-      toast.error(
-        "Category already exists"
-      );
+      toast.error("Category already exists");
       return;
     }
 
     try {
-      await categoryService.addCategory(
-        cleanName
-      );
+      await categoryService.addCategory(cleanName);
 
-      toast.success(
-        "Category added"
-      );
-
+      toast.success("Category added");
       setCategoryName("");
     } catch (error) {
       console.error(error);
-
-      toast.error(
-        "Failed to add category"
-      );
+      toast.error("Failed to add category");
     }
   };
 
@@ -306,9 +253,6 @@ function MenuManagement() {
       return;
     }
 
-    // Check whether menu items are using
-    // this category.
-
     const itemsUsingCategory =
       items.filter(
         (item) =>
@@ -316,24 +260,19 @@ function MenuManagement() {
           categoryToDelete.toLowerCase()
       );
 
-    // Do not allow deletion if items exist.
-
     if (itemsUsingCategory.length > 0) {
       toast.error(
         `"${categoryToDelete}" is being used by ${itemsUsingCategory.length} menu item${
-          itemsUsingCategory.length === 1
-            ? ""
-            : "s"
+          itemsUsingCategory.length === 1 ? "" : "s"
         }. Remove or move those items first.`
       );
 
       return;
     }
 
-    const confirmed =
-      window.confirm(
-        `Delete category "${categoryToDelete}"?`
-      );
+    const confirmed = window.confirm(
+      `Delete category "${categoryToDelete}"?`
+    );
 
     if (!confirmed) {
       return;
@@ -344,25 +283,13 @@ function MenuManagement() {
         categoryToDelete
       );
 
-      toast.success(
-        "Category deleted"
-      );
+      toast.success("Category deleted");
 
-      // If currently filtering by the
-      // deleted category, return to All.
-
-      if (
-        category === categoryToDelete
-      ) {
+      if (category === categoryToDelete) {
         setCategory("All");
       }
 
-      // If the edit form was using the
-      // deleted category, clear it.
-
-      if (
-        form.category === categoryToDelete
-      ) {
+      if (form.category === categoryToDelete) {
         setForm({
           ...form,
           category: "",
@@ -370,10 +297,7 @@ function MenuManagement() {
       }
     } catch (error) {
       console.error(error);
-
-      toast.error(
-        "Failed to delete category"
-      );
+      toast.error("Failed to delete category");
     }
   };
 
@@ -382,54 +306,90 @@ function MenuManagement() {
   // =========================================
 
   const saveItem = async () => {
+    if (saving) {
+      return;
+    }
+
     if (!form.name.trim()) {
-      toast.error(
-        "Enter item name"
-      );
+      toast.error("Enter item name");
       return;
     }
 
     if (!form.category.trim()) {
+      toast.error("Select category");
+      return;
+    }
+
+    if (
+      !Number.isFinite(form.price) ||
+      form.price <= 0
+    ) {
+      toast.error("Invalid price");
+      return;
+    }
+
+    // TIME SCHEDULE VALIDATION
+
+    if (
+      form.timeScheduleEnabled &&
+      (
+        !form.startTime ||
+        !form.endTime ||
+        form.startTime === form.endTime
+      )
+    ) {
       toast.error(
-        "Select category"
+        "Enter valid start and end times."
       );
       return;
     }
 
-    if (form.price <= 0) {
+    // DATE SCHEDULE VALIDATION
+
+    if (
+      form.dateScheduleEnabled &&
+      (
+        !form.startDate ||
+        !form.endDate ||
+        form.startDate > form.endDate
+      )
+    ) {
       toast.error(
-        "Invalid price"
+        "Enter valid start and end dates."
       );
       return;
     }
+
+    const cleanForm: MenuFormData = {
+      ...form,
+      name: form.name.trim(),
+      category: form.category.trim(),
+      description: form.description.trim(),
+      image: form.image.trim(),
+    };
+
+    setSaving(true);
 
     try {
       if (editingItem) {
         await menuService.updateItem(
           editingItem.id,
-          form
+          cleanForm
         );
 
-        toast.success(
-          "Item updated"
-        );
+        toast.success("Item updated successfully");
       } else {
-        await menuService.addItem(
-          form
-        );
+        await menuService.addItem(cleanForm);
 
-        toast.success(
-          "Item added"
-        );
+        toast.success("Item added successfully");
       }
 
       resetForm();
     } catch (error) {
       console.error(error);
-
-      toast.error(
-        "Failed to save item"
-      );
+      toast.error("Failed to save item");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -437,57 +397,43 @@ function MenuManagement() {
   // DELETE MENU ITEM
   // =========================================
 
-  const deleteItem = async (
-    id: string
-  ) => {
-    if (
-      !window.confirm(
-        "Delete this item?"
-      )
-    ) {
+  const deleteItem = async (id: string) => {
+    if (!window.confirm("Delete this item?")) {
       return;
     }
 
     try {
-      await menuService.deleteItem(
-        id
-      );
-
-      toast.success(
-        "Item deleted"
-      );
+      await menuService.deleteItem(id);
+      toast.success("Item deleted");
     } catch (error) {
       console.error(error);
-
-      toast.error(
-        "Delete failed"
-      );
+      toast.error("Delete failed");
     }
   };
 
   // =========================================
-  // TOGGLE AVAILABILITY
+  // TOGGLE MANUAL AVAILABILITY
   // =========================================
 
-  const toggleAvailability =
-    async (item: MenuItem) => {
-      try {
-        await menuService.toggleAvailability(
-          item.id,
-          !item.available
-        );
+  const toggleAvailability = async (
+    item: MenuItem
+  ) => {
+    try {
+      await menuService.toggleAvailability(
+        item.id,
+        !item.available
+      );
 
-        toast.success(
-          "Availability updated"
-        );
-      } catch (error) {
-        console.error(error);
-
-        toast.error(
-          "Update failed"
-        );
-      }
-    };
+      toast.success(
+        !item.available
+          ? "Item manually enabled"
+          : "Item manually disabled"
+      );
+    } catch (error) {
+      console.error(error);
+      toast.error("Update failed");
+    }
+  };
 
   // =========================================
   // LOADING
@@ -496,7 +442,12 @@ function MenuManagement() {
   if (loading) {
     return (
       <div className="min-h-screen bg-black text-white flex items-center justify-center">
-        Loading menu...
+        <div className="text-center">
+          <div className="text-4xl mb-4">🍽️</div>
+          <p className="text-lg font-semibold">
+            Loading menu...
+          </p>
+        </div>
       </div>
     );
   }
@@ -506,34 +457,35 @@ function MenuManagement() {
   // =========================================
 
   return (
-    <div className="min-h-screen bg-black text-white p-8">
+    <div className="min-h-screen bg-black text-white p-4 md:p-8">
 
-      {/* ===================================== */}
       {/* HEADER */}
-      {/* ===================================== */}
 
-      <div className="flex justify-between items-center mb-8">
+      <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
+        <div>
+          <h1 className="text-3xl md:text-4xl font-bold text-red-500">
+            Menu Management
+          </h1>
 
-        <h1 className="text-4xl font-bold text-red-500">
-          Menu Management
-        </h1>
+          <p className="text-gray-400 mt-2">
+            Manage dishes, availability and schedules.
+          </p>
+        </div>
 
         <button
+          type="button"
           onClick={resetForm}
           className="bg-red-600 hover:bg-red-700 px-5 py-3 rounded-xl font-semibold"
         >
-          New Item
+          + New Item
         </button>
-
       </div>
 
-      {/* ===================================== */}
       {/* CATEGORY MANAGEMENT */}
-      {/* ===================================== */}
 
-      <div className="bg-zinc-900 rounded-2xl p-6 mb-8">
+      <div className="bg-zinc-900 rounded-2xl p-5 md:p-6 mb-8">
 
-        <h2 className="text-2xl font-bold mb-5">
+        <h2 className="text-xl md:text-2xl font-bold mb-5">
           Manage Categories
         </h2>
 
@@ -544,19 +496,18 @@ function MenuManagement() {
             placeholder="New category name"
             value={categoryName}
             onChange={(e) =>
-              setCategoryName(
-                e.target.value
-              )
+              setCategoryName(e.target.value)
             }
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 addCategory();
               }
             }}
-            className="flex-1 p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
+            className="flex-1 min-w-0 p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
           />
 
           <button
+            type="button"
             onClick={addCategory}
             className="bg-green-600 hover:bg-green-700 px-6 py-3 rounded-xl font-bold"
           >
@@ -565,234 +516,408 @@ function MenuManagement() {
 
         </div>
 
-        {/* Existing Categories */}
-
         <div className="flex flex-wrap gap-2 mt-5">
 
           {categories
-            .filter(
-              (cat) =>
-                cat !== "All"
-            )
+            .filter((cat) => cat !== "All")
             .map((cat) => (
-
               <div
                 key={cat}
                 className="flex items-center gap-2 px-3 py-2 bg-zinc-800 border border-zinc-700 rounded-full"
               >
-
                 <span className="text-sm text-gray-300">
                   {cat}
                 </span>
 
                 <button
                   type="button"
-                  onClick={() =>
-                    deleteCategory(cat)
-                  }
+                  onClick={() => deleteCategory(cat)}
                   className="text-red-400 hover:text-red-300 font-bold text-lg leading-none"
                   title={`Delete ${cat}`}
                 >
                   ×
                 </button>
-
               </div>
-
             ))}
 
         </div>
-
       </div>
 
-      {/* ===================================== */}
       {/* MAIN GRID */}
-      {/* ===================================== */}
 
-      <div className="grid lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
-        {/* =================================== */}
         {/* ADD / EDIT ITEM */}
-        {/* =================================== */}
 
-        <div className="bg-zinc-900 rounded-2xl p-6">
+        <div className="bg-zinc-900 rounded-2xl p-5 md:p-6">
 
           <h2 className="text-2xl font-bold mb-6">
-
-            {editingItem
-              ? "Edit Item"
-              : "Add Item"}
-
+            {editingItem ? "Edit Item" : "Add Item"}
           </h2>
 
-          <div className="space-y-4">
+          <div className="space-y-5">
 
-            {/* Item Name */}
+            {/* ITEM NAME */}
 
-            <input
-              type="text"
-              placeholder="Item Name"
-              value={form.name}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  name:
-                    e.target.value,
-                })
-              }
-              className="w-full p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
-            />
-
-            {/* Category */}
-
-            <select
-              value={form.category}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  category:
-                    e.target.value,
-                })
-              }
-              className="w-full p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
-            >
-
-              <option value="">
-                Select Category
-              </option>
-
-              {categories
-                .filter(
-                  (cat) =>
-                    cat !== "All"
-                )
-                .map((cat) => (
-
-                  <option
-                    key={cat}
-                    value={cat}
-                  >
-                    {cat}
-                  </option>
-
-                ))}
-
-            </select>
-
-            {/* Description */}
-
-            <input
-              type="text"
-              placeholder="Description"
-              value={form.description}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  description:
-                    e.target.value,
-                })
-              }
-              className="w-full p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
-            />
-
-            {/* Price */}
-
-            <input
-              type="number"
-              placeholder="Price"
-              value={form.price}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  price: Number(
-                    e.target.value
-                  ),
-                })
-              }
-              className="w-full p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
-            />
-
-            {/* Image */}
-
-            <input
-              type="text"
-              placeholder="Image URL"
-              value={form.image}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  image:
-                    e.target.value,
-                })
-              }
-              className="w-full p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
-            />
-
-            {/* Available */}
-
-            <label className="flex items-center gap-3">
+            <div>
+              <label className="block text-sm text-gray-300 mb-2">
+                Item name
+              </label>
 
               <input
-                type="checkbox"
-                checked={
-                  form.available
-                }
+                type="text"
+                placeholder="Item Name"
+                value={form.name}
                 onChange={(e) =>
                   setForm({
                     ...form,
-                    available:
-                      e.target.checked,
+                    name: e.target.value,
                   })
                 }
+                className="w-full p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
               />
+            </div>
 
-              Available
+            {/* CATEGORY */}
 
-            </label>
+            <div>
+              <label className="block text-sm text-gray-300 mb-2">
+                Category
+              </label>
 
-            {/* Featured */}
-
-            <label className="flex items-center gap-3">
-
-              <input
-                type="checkbox"
-                checked={
-                  form.featured
-                }
+              <select
+                value={form.category}
                 onChange={(e) =>
                   setForm({
                     ...form,
-                    featured:
-                      e.target.checked,
+                    category: e.target.value,
                   })
                 }
+                className="w-full p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
+              >
+                <option value="">
+                  Select Category
+                </option>
+
+                {categories
+                  .filter((cat) => cat !== "All")
+                  .map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            {/* DESCRIPTION */}
+
+            <div>
+              <label className="block text-sm text-gray-300 mb-2">
+                Description
+              </label>
+
+              <textarea
+                placeholder="Description"
+                value={form.description}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    description: e.target.value,
+                  })
+                }
+                rows={3}
+                className="w-full p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500 resize-y"
+              />
+            </div>
+
+            {/* PRICE */}
+
+            <div>
+              <label className="block text-sm text-gray-300 mb-2">
+                Price (₹)
+              </label>
+
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="Price"
+                value={form.price}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    price: Number(e.target.value),
+                  })
+                }
+                className="w-full p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
+              />
+            </div>
+
+            {/* IMAGE */}
+
+            <div>
+              <label className="block text-sm text-gray-300 mb-2">
+                Image URL
+              </label>
+
+              <input
+                type="text"
+                placeholder="Image URL"
+                value={form.image}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    image: e.target.value,
+                  })
+                }
+                className="w-full p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
+              />
+            </div>
+
+            {/* MANUAL AVAILABILITY */}
+
+            <div className="rounded-xl border border-zinc-700 bg-zinc-800 p-4">
+
+              <label className="flex items-center gap-3 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={form.available}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      available: e.target.checked,
+                    })
+                  }
+                  className="h-5 w-5 accent-green-500"
+                />
+
+                Manual availability
+              </label>
+
+              <p className="text-xs text-gray-400 mt-2">
+                Turn this off to disable the item regardless
+                of its schedules.
+              </p>
+
+            </div>
+
+            {/* TIME SCHEDULE */}
+
+            <div className="rounded-xl border border-blue-900 bg-zinc-800 p-4 space-y-4">
+
+              <div>
+                <label className="flex items-center gap-3 font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={form.timeScheduleEnabled}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        timeScheduleEnabled: e.target.checked,
+                      })
+                    }
+                    className="h-5 w-5 accent-blue-500"
+                  />
+
+                  <span>
+                    Daily time schedule
+                  </span>
+                </label>
+
+                <p className="text-xs text-gray-400 mt-2">
+                  Automatically enable this item during
+                  the selected hours every day.
+                </p>
+              </div>
+
+              {form.timeScheduleEnabled && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+                  <div>
+                    <label className="block text-sm text-gray-300 mb-2">
+                      Start time
+                    </label>
+
+                    <input
+                      type="time"
+                      value={form.startTime}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          startTime: e.target.value,
+                        })
+                      }
+                      className="w-full min-w-0 p-3 rounded-lg bg-zinc-900 border border-zinc-600 text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm text-gray-300 mb-2">
+                      End time
+                    </label>
+
+                    <input
+                      type="time"
+                      value={form.endTime}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          endTime: e.target.value,
+                        })
+                      }
+                      className="w-full min-w-0 p-3 rounded-lg bg-zinc-900 border border-zinc-600 text-white"
+                    />
+                  </div>
+
+                </div>
+              )}
+
+              {form.timeScheduleEnabled && (
+                <p className="text-xs text-blue-300">
+                  Example: 12:00 PM to 2:00 PM.
+                  The end time is not included.
+                  Overnight schedules are also supported.
+                </p>
+              )}
+
+            </div>
+
+            {/* DATE SCHEDULE */}
+
+            <div className="rounded-xl border border-purple-900 bg-zinc-800 p-4 space-y-4">
+
+              <div>
+                <label className="flex items-center gap-3 font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={form.dateScheduleEnabled}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        dateScheduleEnabled: e.target.checked,
+                      })
+                    }
+                    className="h-5 w-5 accent-purple-500"
+                  />
+
+                  <span>
+                    Date-based schedule
+                  </span>
+                </label>
+
+                <p className="text-xs text-gray-400 mt-2">
+                  Automatically enable this item only
+                  during the selected date range.
+                </p>
+              </div>
+
+              {form.dateScheduleEnabled && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+
+                  <div>
+                    <label className="block text-sm text-gray-300 mb-2">
+                      Available from
+                    </label>
+
+                    <input
+                      type="date"
+                      value={form.startDate}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          startDate: e.target.value,
+                        })
+                      }
+                      className="w-full min-w-0 p-3 rounded-lg bg-zinc-900 border border-zinc-600 text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm text-gray-300 mb-2">
+                      Available until
+                    </label>
+
+                    <input
+                      type="date"
+                      value={form.endDate}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          endDate: e.target.value,
+                        })
+                      }
+                      className="w-full min-w-0 p-3 rounded-lg bg-zinc-900 border border-zinc-600 text-white"
+                    />
+                  </div>
+
+                </div>
+              )}
+
+              {form.dateScheduleEnabled && (
+                <p className="text-xs text-purple-300">
+                  Both the starting date and ending date
+                  are included.
+                </p>
+              )}
+
+            </div>
+
+            {/* FEATURED */}
+
+            <label className="flex items-center gap-3">
+              <input
+                type="checkbox"
+                checked={form.featured}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    featured: e.target.checked,
+                  })
+                }
+                className="h-5 w-5 accent-yellow-500"
               />
 
               Featured Item
-
             </label>
 
-            {/* Save Item */}
+            {/* SAVE ITEM */}
 
             <button
+              type="button"
               onClick={saveItem}
-              className="w-full bg-green-600 hover:bg-green-700 py-3 rounded-xl font-bold"
+              disabled={saving}
+              className="w-full bg-green-600 hover:bg-green-700 disabled:bg-gray-600 py-3 rounded-xl font-bold transition"
             >
-              {editingItem
-                ? "Update Item"
-                : "Add Item"}
+              {saving
+                ? "Saving..."
+                : editingItem
+                  ? "Update Item"
+                  : "Add Item"}
             </button>
 
-          </div>
+            {editingItem && (
+              <button
+                type="button"
+                onClick={resetForm}
+                disabled={saving}
+                className="w-full bg-zinc-700 hover:bg-zinc-600 py-3 rounded-xl font-semibold"
+              >
+                Cancel Editing
+              </button>
+            )}
 
+          </div>
         </div>
 
-        {/* =================================== */}
         {/* MENU ITEMS */}
-        {/* =================================== */}
 
-        <div className="lg:col-span-2 bg-zinc-900 rounded-2xl p-6">
+        <div className="lg:col-span-2 bg-zinc-900 rounded-2xl p-5 md:p-6">
 
-          {/* Search + Category Filter */}
+          <h2 className="text-2xl font-bold mb-6">
+            Menu Items
+          </h2>
+
+          {/* SEARCH + CATEGORY */}
 
           <div className="flex flex-col md:flex-row gap-4 mb-6">
 
@@ -801,151 +926,150 @@ function MenuManagement() {
               placeholder="Search item..."
               value={search}
               onChange={(e) =>
-                setSearch(
-                  e.target.value
-                )
+                setSearch(e.target.value)
               }
-              className="flex-1 p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
+              className="flex-1 min-w-0 p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
             />
 
             <select
               value={category}
               onChange={(e) =>
-                setCategory(
-                  e.target.value
-                )
+                setCategory(e.target.value)
               }
               className="p-3 rounded-xl bg-zinc-800 border border-zinc-700 outline-none focus:border-red-500"
             >
-
-              {categories.map(
-                (cat) => (
-
-                  <option
-                    key={cat}
-                    value={cat}
-                  >
-                    {cat}
-                  </option>
-
-                )
-              )}
-
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
             </select>
 
           </div>
 
-          {/* Menu Items */}
+          {/* MENU ITEM LIST */}
 
           {filteredItems.length === 0 ? (
-
             <div className="text-center text-gray-400 py-12">
               No menu items found.
             </div>
-
           ) : (
-
             <div className="space-y-4">
 
-              {filteredItems.map(
-                (item) => (
+              {filteredItems.map((item) => (
+                <div
+                  key={item.id}
+                  className="bg-zinc-800 rounded-xl p-5 flex flex-col xl:flex-row justify-between gap-5"
+                >
 
-                  <div
-                    key={item.id}
-                    className="bg-zinc-800 rounded-xl p-5 flex flex-col lg:flex-row justify-between gap-5"
-                  >
+                  {/* ITEM DETAILS */}
 
-                    {/* Item Details */}
+                  <div className="flex gap-4 min-w-0">
 
-                    <div className="flex gap-5">
+                    <img
+                      src={
+                        item.image ||
+                        "https://placehold.co/100x100"
+                      }
+                      alt={item.name}
+                      className="w-20 h-20 md:w-24 md:h-24 rounded-xl object-cover shrink-0"
+                    />
 
-                      <img
-                        src={
-                          item.image ||
-                          "https://placehold.co/100x100"
-                        }
-                        alt={item.name}
-                        className="w-24 h-24 rounded-xl object-cover"
-                      />
+                    <div className="min-w-0">
 
-                      <div>
+                      <h2 className="text-xl md:text-2xl font-bold break-words">
+                        {item.name}
+                      </h2>
 
-                        <h2 className="text-2xl font-bold">
-                          {item.name}
-                        </h2>
+                      <p className="text-gray-400">
+                        {item.category}
+                      </p>
 
-                        <p className="text-gray-400">
-                          {item.category}
-                        </p>
+                      <p className="mt-2 text-sm text-gray-300">
+                        {item.description}
+                      </p>
 
-                        <p className="mt-2">
-                          {item.description}
-                        </p>
+                      <p className="text-yellow-400 font-bold mt-3">
+                        ₹{item.price}
+                      </p>
 
-                        <p className="text-yellow-400 font-bold mt-3">
-                          ₹{item.price}
-                        </p>
+                      {/* SCHEDULE STATUS */}
+
+                      <div className="flex flex-wrap gap-2 mt-3">
+
+                        {item.timeScheduleEnabled && (
+                          <span className="text-xs bg-blue-900 text-blue-200 px-2 py-1 rounded-lg">
+                            Time: {item.startTime}–{item.endTime}
+                          </span>
+                        )}
+
+                        {item.dateScheduleEnabled && (
+                          <span className="text-xs bg-purple-900 text-purple-200 px-2 py-1 rounded-lg">
+                            Dates: {item.startDate} to {item.endDate}
+                          </span>
+                        )}
+
+                        {!item.timeScheduleEnabled &&
+                          !item.dateScheduleEnabled && (
+                            <span className="text-xs bg-zinc-700 text-gray-300 px-2 py-1 rounded-lg">
+                              No schedule
+                            </span>
+                          )}
 
                       </div>
 
-                    </div>
-
-                    {/* Actions */}
-
-                    <div className="flex flex-wrap gap-3 items-center">
-
-                      <button
-                        onClick={() =>
-                          setEditingItem(
-                            item
-                          )
-                        }
-                        className="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg"
-                      >
-                        Edit
-                      </button>
-
-                      <button
-                        onClick={() =>
-                          deleteItem(
-                            item.id
-                          )
-                        }
-                        className="bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg"
-                      >
-                        Delete
-                      </button>
-
-                      <button
-                        onClick={() =>
-                          toggleAvailability(
-                            item
-                          )
-                        }
-                        className={`px-4 py-2 rounded-lg font-semibold ${
-                          item.available
-                            ? "bg-green-600"
-                            : "bg-gray-600"
-                        }`}
-                      >
-                        {item.available
-                          ? "Available"
-                          : "Unavailable"}
-                      </button>
+                      {item.featured && (
+                        <span className="inline-block mt-2 text-xs bg-yellow-900 text-yellow-200 px-2 py-1 rounded-lg">
+                          Featured
+                        </span>
+                      )}
 
                     </div>
+                  </div>
+
+                  {/* ACTIONS */}
+
+                  <div className="flex flex-wrap gap-3 items-center">
+
+                    <button
+                      type="button"
+                      onClick={() => setEditingItem(item)}
+                      className="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg"
+                    >
+                      Edit
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => deleteItem(item.id)}
+                      className="bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg"
+                    >
+                      Delete
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => toggleAvailability(item)}
+                      className={`px-4 py-2 rounded-lg font-semibold ${
+                        item.available
+                          ? "bg-green-600 hover:bg-green-700"
+                          : "bg-gray-600 hover:bg-gray-700"
+                      }`}
+                    >
+                      {item.available
+                        ? "Manual ON"
+                        : "Manual OFF"}
+                    </button>
 
                   </div>
 
-                )
-              )}
+                </div>
+              ))}
 
             </div>
-
           )}
 
         </div>
-
       </div>
 
     </div>
