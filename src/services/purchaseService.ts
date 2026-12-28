@@ -2,10 +2,14 @@
 import {
   collection,
   doc,
-  onSnapshot,
+  getDocs,
+  limit,
   orderBy,
   query,
   runTransaction,
+  startAfter,
+  type DocumentData,
+  type QueryDocumentSnapshot,
 } from "firebase/firestore";
 
 import { db } from "./firebase";
@@ -30,6 +34,12 @@ export interface CreatePurchaseData {
   notes: string;
 }
 
+export interface PurchasePage {
+  purchases: Purchase[];
+  nextCursor: QueryDocumentSnapshot<DocumentData> | null;
+  hasMore: boolean;
+}
+
 const purchasesCollection = collection(db, "purchases");
 const inventoryCollection = collection(db, "inventory");
 const movementsCollection = collection(db, "stockMovements");
@@ -49,20 +59,32 @@ const validNumber = (value: number) =>
   Number.isFinite(value) && value >= 0;
 
 export const purchaseService = {
-  subscribe(callback: (purchases: Purchase[]) => void) {
-    const q = query(
-      purchasesCollection,
-      orderBy("purchaseDate", "desc")
+  async getPage(
+    pageSize = 20,
+    cursor?: QueryDocumentSnapshot<DocumentData> | null
+  ): Promise<PurchasePage> {
+    const constraints = [
+      orderBy("purchaseDate", "desc"),
+      ...(cursor ? [startAfter(cursor)] : []),
+      limit(pageSize + 1),
+    ];
+
+    const snapshot = await getDocs(
+      query(purchasesCollection, ...constraints)
     );
 
-    return onSnapshot(q, (snapshot) => {
-      const purchases = snapshot.docs.map((item) => ({
+    const hasMore = snapshot.docs.length > pageSize;
+    const pageDocs = snapshot.docs.slice(0, pageSize);
+    const lastDoc = pageDocs[pageDocs.length - 1] ?? null;
+
+    return {
+      purchases: pageDocs.map((item) => ({
         ...(item.data() as Omit<Purchase, "id">),
         id: item.id,
-      }));
-
-      callback(purchases);
-    });
+      })),
+      nextCursor: hasMore ? lastDoc : null,
+      hasMore,
+    };
   },
 
   async createPurchase(data: CreatePurchaseData): Promise<string> {
@@ -118,7 +140,6 @@ export const purchaseService = {
     const supplierRef = doc(db, "suppliers", data.supplierId);
 
     await runTransaction(db, async (transaction) => {
-      // Read all documents before performing any writes.
       const supplierSnapshot = await transaction.get(supplierRef);
 
       if (!supplierSnapshot.exists()) {
@@ -143,7 +164,7 @@ export const purchaseService = {
       let subtotal = 0;
 
       const stockUpdates: Array<{
-        ref: ReturnType<typeof doc>;
+        ref: typeof inventoryRefs[number];
         itemName: string;
         quantity: number;
         unitPrice: number;
@@ -228,10 +249,8 @@ export const purchaseService = {
         updatedAt: now,
       };
 
-      // Save the purchase.
       transaction.set(purchaseRef, purchase);
 
-      // Update stock and create movement records.
       for (let index = 0; index < stockUpdates.length; index++) {
         const update = stockUpdates[index];
 
