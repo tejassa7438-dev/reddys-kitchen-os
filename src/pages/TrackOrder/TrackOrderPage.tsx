@@ -4,12 +4,17 @@ import {
   useRef,
   useState,
 } from "react";
+
 import {
   useNavigate,
   useParams,
 } from "react-router-dom";
+
 import { QRCodeSVG } from "qrcode.react";
+
 import { orderService } from "../../services/orderService";
+import OrderFeedbackSection from "../../components/customer/OrderFeedbackSection";
+
 import type { Order } from "../../types/order";
 
 const RESTAURANT_UPI_ID = "Q119977566@ybl";
@@ -31,11 +36,13 @@ function TrackOrderPage() {
       notificationAudioRef.current = new Audio(
         "/sounds/order-received.mp3"
       );
+
       notificationAudioRef.current.volume = 1;
       notificationAudioRef.current.loop = false;
     }
 
     const audio = notificationAudioRef.current;
+
     audio.currentTime = 0;
 
     audio.play().catch((error) => {
@@ -71,6 +78,7 @@ function TrackOrderPage() {
       order.paymentStatus === "Paid"
     ) {
       localStorage.removeItem("activeOrderId");
+
       localStorage.removeItem(
         `activeOrderId_table_${order.table}`
       );
@@ -183,6 +191,7 @@ function TrackOrderPage() {
         <div className="text-center">
           <div className="relative h-16 w-16 mx-auto mb-5">
             <div className="absolute inset-0 rounded-full border-4 border-[#713044]" />
+
             <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-[#e7bd68] border-r-[#c8102e] animate-spin" />
           </div>
 
@@ -202,12 +211,16 @@ function TrackOrderPage() {
     switch (trackingStatus) {
       case "Pending":
         return "text-amber-400";
+
       case "Preparing":
         return "text-blue-300";
+
       case "Ready":
         return "text-green-400";
+
       case "Completed":
         return "text-[#e7bd68]";
+
       default:
         return "text-[#fff3e5]";
     }
@@ -271,9 +284,11 @@ function TrackOrderPage() {
       <div className="text-center">
         <div className="flex items-center justify-center gap-3 mb-3">
           <span className="h-px w-8 bg-gradient-to-r from-transparent to-amber-400" />
+
           <span className="text-amber-300 text-[10px] sm:text-xs tracking-[0.3em] uppercase font-semibold">
             Fresh • Hygienic • Delicious
           </span>
+
           <span className="h-px w-8 bg-gradient-to-l from-transparent to-amber-400" />
         </div>
 
@@ -297,6 +312,7 @@ function TrackOrderPage() {
             <p className="text-[#c8aeb4] text-xs uppercase tracking-widest">
               Your order
             </p>
+
             <h2 className="text-3xl font-black mt-1">
               Table {order.table}
             </h2>
@@ -306,6 +322,7 @@ function TrackOrderPage() {
             <span className="block text-[#e7bd68] text-xs font-semibold">
               ORDER
             </span>
+
             <span className="text-sm font-bold text-white">
               #{order.id.slice(-6)}
             </span>
@@ -566,6 +583,11 @@ function TrackOrderPage() {
             </p>
           </div>
         )}
+
+        {/* CUSTOMER FEEDBACK */}
+
+        <OrderFeedbackSection order={order} />
+
       </div>
 
       {/* BACK HOME */}
