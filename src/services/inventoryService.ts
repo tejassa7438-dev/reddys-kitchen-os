@@ -2,6 +2,7 @@
 import {
   collection,
   doc,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -61,9 +62,11 @@ export const inventoryService = {
   subscribeMovements(
     callback: (movements: StockMovement[]) => void
   ) {
+    // Only retrieve the 15 most recent stock movements.
     const q = query(
       movementsCollection,
-      orderBy("createdAt", "desc")
+      orderBy("createdAt", "desc"),
+      limit(15)
     );
 
     return onSnapshot(q, (snapshot) => {
