@@ -262,6 +262,7 @@ function KitchenPage() {
       total +
       getOrderBatches(order).filter(
         (batch) =>
+          order.status !== "Completed" &&
           batch.status === "Pending" &&
           getBatchAgeMinutes(batch, order, now) >=
             DELAY_WARNING_MINUTES
@@ -571,6 +572,8 @@ function KitchenPage() {
 
           {orders.map((order) => {
             const batches = getOrderBatches(order);
+            const isOrderCompleted =
+              order.status === "Completed";
 
             const orderElapsedSeconds = Math.floor(
               Math.max(
@@ -579,12 +582,14 @@ function KitchenPage() {
               ) / 1000
             );
 
-            const isOrderDelayed = batches.some(
-              (batch) =>
-                batch.status === "Pending" &&
-                getBatchAgeMinutes(batch, order, now) >=
-                  DELAY_WARNING_MINUTES
-            );
+            const isOrderDelayed =
+              !isOrderCompleted &&
+              batches.some(
+                (batch) =>
+                  batch.status === "Pending" &&
+                  getBatchAgeMinutes(batch, order, now) >=
+                    DELAY_WARNING_MINUTES
+              );
 
             const getStatusStyle = (
               status: OrderStatus
@@ -631,23 +636,25 @@ function KitchenPage() {
                       Placed: {new Date(order.createdAt).toLocaleString()}
                     </p>
 
-                    {/* ORDER TIMER */}
+                    {/* ORDER TIMER - HIDDEN FOR COMPLETED ORDERS */}
 
-                    <div
-                      className={
-                        isOrderDelayed
-                          ? "mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-2 border bg-red-500/20 border-red-400/70 text-red-200"
-                          : "mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-2 border bg-[#250910] border-[#713044] text-[#e7bd68]"
-                      }
-                    >
-                      <span className="text-xs font-bold uppercase tracking-wide">
-                        Time since order
-                      </span>
+                    {!isOrderCompleted && (
+                      <div
+                        className={
+                          isOrderDelayed
+                            ? "mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-2 border bg-red-500/20 border-red-400/70 text-red-200"
+                            : "mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-2 border bg-[#250910] border-[#713044] text-[#e7bd68]"
+                        }
+                      >
+                        <span className="text-xs font-bold uppercase tracking-wide">
+                          Time since order
+                        </span>
 
-                      <span className="font-mono text-lg font-black tabular-nums">
-                        {formatElapsedClock(orderElapsedSeconds)}
-                      </span>
-                    </div>
+                        <span className="font-mono text-lg font-black tabular-nums">
+                          {formatElapsedClock(orderElapsedSeconds)}
+                        </span>
+                      </div>
+                    )}
 
                     {isOrderDelayed && (
                       <p className="mt-2 text-sm font-black uppercase tracking-wider text-red-300 animate-pulse">
@@ -679,6 +686,7 @@ function KitchenPage() {
                       );
 
                     const isDelayed =
+                      !isOrderCompleted &&
                       batch.status === "Pending" &&
                       waitingMinutes >=
                         DELAY_WARNING_MINUTES;
@@ -730,25 +738,26 @@ function KitchenPage() {
                           </span>
                         </div>
 
-                        {/* BATCH TIMER */}
+                        {/* BATCH TIMER - HIDDEN FOR COMPLETED ORDERS */}
 
-                        {batch.status !== "Completed" && (
-                          <div
-                            className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 ${
-                              isDelayed
-                                ? "bg-red-500/10 text-red-300"
-                                : "bg-[#35101a] text-[#c8aeb4]"
-                            }`}
-                          >
-                            <span className="text-sm font-semibold">
-                              Elapsed since batch was added
-                            </span>
+                        {!isOrderCompleted &&
+                          batch.status !== "Completed" && (
+                            <div
+                              className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 ${
+                                isDelayed
+                                  ? "bg-red-500/10 text-red-300"
+                                  : "bg-[#35101a] text-[#c8aeb4]"
+                              }`}
+                            >
+                              <span className="text-sm font-semibold">
+                                Elapsed since batch was added
+                              </span>
 
-                            <span className="text-sm font-black">
-                              {formatElapsed(waitingMinutes)}
-                            </span>
-                          </div>
-                        )}
+                              <span className="text-sm font-black">
+                                {formatElapsed(waitingMinutes)}
+                              </span>
+                            </div>
+                          )}
 
                         {/* ITEMS */}
 
