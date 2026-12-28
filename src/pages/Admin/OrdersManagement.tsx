@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 
@@ -13,840 +14,508 @@ import type {
 } from "../../types/order";
 
 function OrdersManagement() {
-  const [orders, setOrders] =
-    useState<Order[]>([]);
-
-  const [loading, setLoading] =
-    useState(true);
-
-  const [search, setSearch] =
-    useState("");
-
-  const [status, setStatus] =
-    useState<OrderStatus | "All">(
-      "All"
-    );
-
-  const [tableFilter, setTableFilter] =
-    useState("All");
-
-  const [view, setView] =
-    useState<"Active" | "History">(
-      "Active"
-    );
-
-  // =========================================
-  // LIVE ORDERS
-  // =========================================
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<OrderStatus | "All">("All");
+  const [tableFilter, setTableFilter] = useState("All");
+  const [view, setView] = useState<"Active" | "History">("Active");
 
   useEffect(() => {
-    const unsubscribe =
-      orderService.subscribeToOrders(
-        (data) => {
-          setOrders(data);
-          setLoading(false);
-        }
-      );
+    const unsubscribe = orderService.subscribeToOrders((data) => {
+      setOrders(data);
+      setLoading(false);
+    });
 
     return unsubscribe;
   }, []);
 
-  // =========================================
-  // TABLE LIST
-  // =========================================
-
   const tables = useMemo(() => {
-    const uniqueTables =
-      Array.from(
-        new Set(
-          orders.map((order) =>
-            order.table.toString()
-          )
-        )
-      );
-
-    return uniqueTables.sort(
-      (a, b) =>
-        Number(a) - Number(b)
+    const uniqueTables = Array.from(
+      new Set(orders.map((order) => order.table.toString()))
     );
+
+    return uniqueTables.sort((a, b) => Number(a) - Number(b));
   }, [orders]);
 
-  // =========================================
-  // ACTIVE / HISTORY ORDERS
-  // =========================================
-
   const activeOrders = useMemo(() => {
-    return orders.filter(
-      (order) =>
-        order.status !==
-        "Completed"
-    );
+    return orders.filter((order) => order.status !== "Completed");
   }, [orders]);
 
   const completedOrders = useMemo(() => {
-    return orders.filter(
-      (order) =>
-        order.status ===
-        "Completed"
-    );
+    return orders.filter((order) => order.status === "Completed");
   }, [orders]);
 
-  // =========================================
-  // CURRENT VIEW ORDERS
-  // =========================================
-
   const currentViewOrders =
-    view === "Active"
-      ? activeOrders
-      : completedOrders;
-
-  // =========================================
-  // FILTER ORDERS
-  // =========================================
+    view === "Active" ? activeOrders : completedOrders;
 
   const filteredOrders = useMemo(() => {
-    return currentViewOrders.filter(
-      (order) => {
-        const searchText =
-          search.toLowerCase();
+    return currentViewOrders.filter((order) => {
+      const searchText = search.toLowerCase();
 
-        const matchesSearch =
-          order.customerName
-            .toLowerCase()
-            .includes(searchText) ||
-          order.table
-            .toString()
-            .includes(searchText) ||
-          order.id
-            .toLowerCase()
-            .includes(searchText);
+      const matchesSearch =
+        order.customerName.toLowerCase().includes(searchText) ||
+        order.table.toString().includes(searchText) ||
+        order.id.toLowerCase().includes(searchText);
 
-        const matchesStatus =
-          status === "All" ||
-          order.status === status;
+      const matchesStatus =
+        status === "All" || order.status === status;
 
-        const matchesTable =
-          tableFilter === "All" ||
-          order.table.toString() ===
-            tableFilter;
+      const matchesTable =
+        tableFilter === "All" ||
+        order.table.toString() === tableFilter;
 
-        return (
-          matchesSearch &&
-          matchesStatus &&
-          matchesTable
-        );
-      }
-    );
-  }, [
-    currentViewOrders,
-    search,
-    status,
-    tableFilter,
-  ]);
-
-  // =========================================
-  // REVENUE
-  // =========================================
+      return matchesSearch && matchesStatus && matchesTable;
+    });
+  }, [currentViewOrders, search, status, tableFilter]);
 
   const completedRevenue = useMemo(() => {
     return completedOrders.reduce(
-      (sum, order) =>
-        sum + order.total,
+      (sum, order) => sum + order.total,
       0
     );
   }, [completedOrders]);
-
-  // =========================================
-  // UPDATE STATUS
-  // =========================================
 
   async function updateStatus(
     id: string,
     newStatus: OrderStatus
   ) {
     try {
-      await orderService.updateOrderStatus(
-        id,
-        newStatus
-      );
-
-      toast.success(
-        `Order marked as ${newStatus}`
-      );
+      await orderService.updateOrderStatus(id, newStatus);
+      toast.success(`Order marked as ${newStatus}`);
     } catch (error) {
       console.error(error);
-
-      toast.error(
-        "Failed to update order"
-      );
+      toast.error("Failed to update order");
     }
   }
 
-  // =========================================
-  // DELETE ORDER
-  // =========================================
-
-  async function deleteOrder(
-    id: string
-  ) {
-    if (
-      !window.confirm(
-        "Delete this order?"
-      )
-    ) {
-      return;
-    }
+  async function deleteOrder(id: string) {
+    if (!window.confirm("Delete this order?")) return;
 
     try {
-      await orderService.deleteOrder(
-        id
-      );
-
-      toast.success(
-        "Order deleted"
-      );
+      await orderService.deleteOrder(id);
+      toast.success("Order deleted");
     } catch (error) {
       console.error(error);
-
-      toast.error(
-        "Delete failed"
-      );
+      toast.error("Delete failed");
     }
   }
 
-  // =========================================
-  // ORDER AGE
-  // =========================================
+  function getOrderAge(createdAt: string) {
+    const created = new Date(createdAt);
+    const now = new Date();
 
-  function getOrderAge(
-    createdAt: string
-  ) {
-    const created =
-      new Date(createdAt);
-
-    const now =
-      new Date();
-
-    const difference =
-      Math.max(
-        0,
-        now.getTime() -
-          created.getTime()
-      );
-
-    const minutes = Math.floor(
-      difference / 60000
+    const difference = Math.max(
+      0,
+      now.getTime() - created.getTime()
     );
 
-    if (minutes < 1) {
-      return "Just now";
-    }
+    const minutes = Math.floor(difference / 60000);
 
-    if (minutes < 60) {
-      return `${minutes} min ago`;
-    }
+    if (minutes < 1) return "Just now";
+    if (minutes < 60) return `${minutes} min ago`;
 
-    const hours =
-      Math.floor(minutes / 60);
-
-    const remainingMinutes =
-      minutes % 60;
+    const hours = Math.floor(minutes / 60);
+    const remainingMinutes = minutes % 60;
 
     if (hours < 24) {
       return `${hours}h ${remainingMinutes}m ago`;
     }
 
-    const days =
-      Math.floor(hours / 24);
-
+    const days = Math.floor(hours / 24);
     return `${days}d ago`;
   }
 
-  // =========================================
-  // STATUS COLOR
-  // =========================================
-
-  function getStatusClass(
-    orderStatus: OrderStatus
-  ) {
-    if (
-      orderStatus ===
-      "Pending"
-    ) {
-      return "bg-yellow-600 text-black";
+  function getStatusClass(orderStatus: OrderStatus) {
+    if (orderStatus === "Pending") {
+      return "bg-amber-500/15 text-amber-300 border border-amber-500/40";
     }
 
-    if (
-      orderStatus ===
-      "Preparing"
-    ) {
-      return "bg-orange-600 text-white";
+    if (orderStatus === "Preparing") {
+      return "bg-blue-500/15 text-blue-300 border border-blue-500/40";
     }
 
-    if (
-      orderStatus ===
-      "Ready"
-    ) {
-      return "bg-green-600 text-white";
+    if (orderStatus === "Ready") {
+      return "bg-green-500/15 text-green-300 border border-green-500/40";
     }
 
-    return "bg-blue-600 text-white";
+    return "bg-[#713044]/40 text-[#e7bd68] border border-[#e7bd68]/30";
   }
 
-  // =========================================
-  // LOADING
-  // =========================================
+  const panel =
+    "bg-[#35101a] border border-[#713044] rounded-2xl shadow-lg shadow-black/20";
+
+  const inputClass =
+    "w-full min-w-0 bg-[#250910] text-[#fff3e5] border border-[#713044] rounded-xl px-4 py-3 outline-none focus:border-[#e7bd68] focus:ring-2 focus:ring-[#e7bd68]/20 placeholder:text-[#a98b94]";
 
   if (loading) {
     return <Loading />;
   }
 
-  // =========================================
-  // PAGE
-  // =========================================
-
   return (
     <AdminLayout title="Orders Management">
+      <div className="space-y-7">
 
-      {/* ===================================== */}
-      {/* SUMMARY */}
-      {/* ===================================== */}
+        {/* PAGE INTRO */}
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-
-        {/* Total */}
-
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
-
-          <p className="text-gray-400">
-            Total Orders
+        <div>
+          <p className="text-xs font-bold tracking-[0.2em] uppercase text-[#e7bd68] mb-2">
+            Restaurant Operations
           </p>
 
-          <p className="text-3xl font-bold mt-2">
-            {orders.length}
-          </p>
+          <h1 className="text-3xl md:text-4xl font-black text-[#fff3e5]">
+            Orders Management
+          </h1>
 
+          <p className="text-[#c8aeb4] mt-2">
+            Monitor orders, manage preparation and review completed orders.
+          </p>
         </div>
 
-        {/* Active */}
+        {/* SUMMARY */}
 
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
-
-          <p className="text-gray-400">
-            Active Orders
-          </p>
-
-          <p className="text-3xl font-bold text-yellow-400 mt-2">
-            {activeOrders.length}
-          </p>
-
-        </div>
-
-        {/* Completed */}
-
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
-
-          <p className="text-gray-400">
-            Completed
-          </p>
-
-          <p className="text-3xl font-bold text-green-400 mt-2">
-            {completedOrders.length}
-          </p>
-
-        </div>
-
-        {/* Revenue */}
-
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5">
-
-          <p className="text-gray-400">
-            Completed Revenue
-          </p>
-
-          <p className="text-3xl font-bold text-yellow-400 mt-2">
-            ₹{completedRevenue}
-          </p>
-
-        </div>
-
-      </div>
-
-      {/* ===================================== */}
-      {/* VIEW SWITCHER */}
-      {/* ===================================== */}
-
-      <div className="flex flex-wrap gap-3 mb-6">
-
-        <button
-          onClick={() => {
-            setView("Active");
-            setStatus("All");
-          }}
-          className={`px-6 py-3 rounded-xl font-bold transition ${
-            view === "Active"
-              ? "bg-red-600 text-white"
-              : "bg-zinc-800 text-gray-300 hover:bg-zinc-700"
-          }`}
-        >
-          🟢 Active Orders
-          <span className="ml-2 opacity-70">
-            {activeOrders.length}
-          </span>
-        </button>
-
-        <button
-          onClick={() => {
-            setView("History");
-            setStatus("All");
-          }}
-          className={`px-6 py-3 rounded-xl font-bold transition ${
-            view === "History"
-              ? "bg-blue-600 text-white"
-              : "bg-zinc-800 text-gray-300 hover:bg-zinc-700"
-          }`}
-        >
-          📋 Order History
-          <span className="ml-2 opacity-70">
-            {completedOrders.length}
-          </span>
-        </button>
-
-      </div>
-
-      {/* ===================================== */}
-      {/* FILTER TOOLBAR */}
-      {/* ===================================== */}
-
-      <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 mb-8">
-
-        <div className="grid md:grid-cols-3 gap-4">
-
-          {/* Search */}
-
-          <input
-            value={search}
-            onChange={(e) =>
-              setSearch(
-                e.target.value
-              )
-            }
-            placeholder="Search customer, table or order ID..."
-            className="bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 outline-none focus:border-red-500"
-          />
-
-          {/* Status */}
-
-          <select
-            value={status}
-            onChange={(e) =>
-              setStatus(
-                e.target.value as
-                  | OrderStatus
-                  | "All"
-              )
-            }
-            className="bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 outline-none focus:border-red-500"
-          >
-
-            <option value="All">
-              All Statuses
-            </option>
-
-            {view === "Active" && (
-              <>
-                <option value="Pending">
-                  Pending
-                </option>
-
-                <option value="Preparing">
-                  Preparing
-                </option>
-
-                <option value="Ready">
-                  Ready
-                </option>
-              </>
-            )}
-
-            {view === "History" && (
-              <option value="Completed">
-                Completed
-              </option>
-            )}
-
-          </select>
-
-          {/* Table */}
-
-          <select
-            value={tableFilter}
-            onChange={(e) =>
-              setTableFilter(
-                e.target.value
-              )
-            }
-            className="bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3 outline-none focus:border-red-500"
-          >
-
-            <option value="All">
-              All Tables
-            </option>
-
-            {tables.map(
-              (table) => (
-                <option
-                  key={table}
-                  value={table}
-                >
-                  Table #{table}
-                </option>
-              )
-            )}
-
-          </select>
-
-        </div>
-
-        <div className="mt-4 text-sm text-gray-400">
-
-          Showing{" "}
-
-          <span className="text-white font-semibold">
-            {filteredOrders.length}
-          </span>{" "}
-
-          {view === "Active"
-            ? "active"
-            : "completed"}{" "}
-          orders
-
-        </div>
-
-      </div>
-
-      {/* ===================================== */}
-      {/* SECTION TITLE */}
-      {/* ===================================== */}
-
-      <div className="flex items-center justify-between mb-5">
-
-        <h2 className="text-2xl font-bold">
-
-          {view === "Active"
-            ? "Active Orders"
-            : "Order History"}
-
-        </h2>
-
-        {view === "History" && (
-          <p className="text-green-400 font-semibold">
-            Revenue: ₹
-            {completedRevenue}
-          </p>
-        )}
-
-      </div>
-
-      {/* ===================================== */}
-      {/* ORDERS */}
-      {/* ===================================== */}
-
-      <div className="space-y-6">
-
-        {filteredOrders.length ===
-          0 && (
-
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-10 text-center">
-
-            <div className="text-5xl mb-4">
-              {view === "Active"
-                ? "📦"
-                : "📋"}
-            </div>
-
-            <p className="text-gray-400">
-              {view === "Active"
-                ? "No active orders."
-                : "No completed orders yet."}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className={`${panel} p-5`}>
+            <p className="text-sm text-[#c8aeb4]">Total Orders</p>
+            <p className="text-3xl font-black text-[#fff3e5] mt-2">
+              {orders.length}
             </p>
-
           </div>
 
-        )}
+          <div className={`${panel} p-5`}>
+            <p className="text-sm text-[#c8aeb4]">Active Orders</p>
+            <p className="text-3xl font-black text-amber-300 mt-2">
+              {activeOrders.length}
+            </p>
+          </div>
 
-        {filteredOrders.map(
-          (order) => (
+          <div className={`${panel} p-5`}>
+            <p className="text-sm text-[#c8aeb4]">Completed</p>
+            <p className="text-3xl font-black text-green-300 mt-2">
+              {completedOrders.length}
+            </p>
+          </div>
 
+          <div className={`${panel} p-5`}>
+            <p className="text-sm text-[#c8aeb4]">
+              Completed Revenue
+            </p>
+            <p className="text-3xl font-black text-[#e7bd68] mt-2">
+              ₹{completedRevenue}
+            </p>
+          </div>
+        </div>
+
+        {/* VIEW SWITCHER */}
+
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setView("Active");
+              setStatus("All");
+            }}
+            className={`px-5 py-3 rounded-xl font-bold border transition ${
+              view === "Active"
+                ? "bg-gradient-to-r from-red-700 to-red-600 text-white border-red-400/30 shadow-lg shadow-red-950/30"
+                : "bg-[#35101a] text-[#c8aeb4] border-[#713044] hover:text-[#fff3e5]"
+            }`}
+          >
+            🟢 Active Orders
+            <span className="ml-2 opacity-75">
+              {activeOrders.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setView("History");
+              setStatus("All");
+            }}
+            className={`px-5 py-3 rounded-xl font-bold border transition ${
+              view === "History"
+                ? "bg-gradient-to-r from-red-700 to-red-600 text-white border-red-400/30 shadow-lg shadow-red-950/30"
+                : "bg-[#35101a] text-[#c8aeb4] border-[#713044] hover:text-[#fff3e5]"
+            }`}
+          >
+            📋 Order History
+            <span className="ml-2 opacity-75">
+              {completedOrders.length}
+            </span>
+          </button>
+        </div>
+
+        {/* FILTER TOOLBAR */}
+
+        <div className={`${panel} p-5`}>
+          <h2 className="text-lg font-bold text-[#fff3e5] mb-4">
+            Search & Filter
+          </h2>
+
+          <div className="grid md:grid-cols-3 gap-4">
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search customer, table or order ID..."
+              className={inputClass}
+            />
+
+            <select
+              value={status}
+              onChange={(e) =>
+                setStatus(
+                  e.target.value as OrderStatus | "All"
+                )
+              }
+              className={inputClass}
+            >
+              <option value="All">All Statuses</option>
+
+              {view === "Active" && (
+                <>
+                  <option value="Pending">Pending</option>
+                  <option value="Preparing">Preparing</option>
+                  <option value="Ready">Ready</option>
+                </>
+              )}
+
+              {view === "History" && (
+                <option value="Completed">Completed</option>
+              )}
+            </select>
+
+            <select
+              value={tableFilter}
+              onChange={(e) => setTableFilter(e.target.value)}
+              className={inputClass}
+            >
+              <option value="All">All Tables</option>
+
+              {tables.map((table) => (
+                <option key={table} value={table}>
+                  Table #{table}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <p className="mt-4 text-sm text-[#c8aeb4]">
+            Showing{" "}
+            <span className="font-bold text-[#e7bd68]">
+              {filteredOrders.length}
+            </span>{" "}
+            {view === "Active" ? "active" : "completed"} orders
+          </p>
+        </div>
+
+        {/* SECTION TITLE */}
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-2xl font-bold text-[#fff3e5]">
+            {view === "Active" ? "Active Orders" : "Order History"}
+          </h2>
+
+          {view === "History" && (
+            <p className="text-[#e7bd68] font-bold">
+              Revenue: ₹{completedRevenue}
+            </p>
+          )}
+        </div>
+
+        {/* ORDERS */}
+
+        <div className="space-y-6">
+          {filteredOrders.length === 0 && (
+            <div className={`${panel} p-10 text-center`}>
+              <div className="text-5xl mb-4">
+                {view === "Active" ? "📦" : "📋"}
+              </div>
+
+              <p className="text-[#fff3e5] font-semibold">
+                {view === "Active"
+                  ? "No active orders."
+                  : "No completed orders yet."}
+              </p>
+
+              <p className="text-sm text-[#c8aeb4] mt-2">
+                Orders matching your filters will appear here.
+              </p>
+            </div>
+          )}
+
+          {filteredOrders.map((order) => (
             <div
               key={order.id}
-              className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6"
+              className={`${panel} p-5 md:p-6`}
             >
-
-              {/* ================================= */}
               {/* ORDER HEADER */}
-              {/* ================================= */}
 
               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-
                 <div>
-
                   <div className="flex flex-wrap items-center gap-3">
-
-                    <h2 className="text-2xl font-bold">
+                    <h2 className="text-2xl font-black text-[#fff3e5]">
                       Table #{order.table}
                     </h2>
 
                     <span
-                      className={`px-3 py-1 rounded-full text-sm font-semibold ${getStatusClass(
+                      className={`px-3 py-1 rounded-full text-sm font-bold ${getStatusClass(
                         order.status
                       )}`}
                     >
                       {order.status}
                     </span>
-
                   </div>
 
-                  <p className="text-gray-300 mt-2">
+                  <p className="text-[#e7bd68] font-semibold mt-2">
                     {order.customerName}
                   </p>
 
                   {order.phone && (
-                    <p className="text-sm text-gray-500 mt-1">
+                    <p className="text-sm text-[#c8aeb4] mt-1">
                       📞 {order.phone}
                     </p>
                   )}
 
-                  <div className="flex flex-wrap gap-4 mt-2 text-sm text-gray-500">
-
+                  <div className="flex flex-wrap gap-4 mt-3 text-sm text-[#a98b94]">
                     <span>
-                      🕒{" "}
-                      {new Date(
-                        order.createdAt
-                      ).toLocaleString()}
+                      🕒 {new Date(order.createdAt).toLocaleString()}
                     </span>
 
                     <span>
-                      ⏱{" "}
-                      {getOrderAge(
-                        order.createdAt
-                      )}
+                      ⏱ {getOrderAge(order.createdAt)}
                     </span>
-
                   </div>
-
                 </div>
 
-                <div className="lg:text-right">
-
-                  <p className="text-gray-400 text-sm">
+                <div className="lg:text-right bg-[#250910]/60 rounded-xl border border-[#713044]/60 p-4">
+                  <p className="text-[#c8aeb4] text-sm">
                     Order Total
                   </p>
 
-                  <p className="text-3xl font-bold text-yellow-400">
+                  <p className="text-3xl font-black text-[#e7bd68] mt-1">
                     ₹{order.total}
                   </p>
-
                 </div>
-
               </div>
 
-              {/* ================================= */}
-              {/* ITEMS */}
-              {/* ================================= */}
+              {/* ORDERED ITEMS */}
 
-              <div className="border-t border-zinc-800 mt-6 pt-6">
-
-                <h3 className="font-semibold text-lg mb-3">
+              <div className="border-t border-[#713044] mt-6 pt-6">
+                <h3 className="font-bold text-lg text-[#fff3e5] mb-3">
                   Ordered Items
                 </h3>
 
                 <div className="space-y-3">
-
-                  {order.items.map(
-                    (item) => (
-
-                      <div
-                        key={item.id}
-                        className="flex justify-between items-center bg-zinc-800 rounded-xl px-4 py-3"
-                      >
-
-                        <div>
-
-                          <p className="font-semibold">
-                            {item.name}
-                          </p>
-
-                          <p className="text-sm text-gray-400">
-                            ₹{item.price} ×{" "}
-                            {item.quantity}
-                          </p>
-
-                        </div>
-
-                        <p className="font-semibold">
-                          ₹
-                          {item.price *
-                            item.quantity}
+                  {order.items.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex justify-between items-center gap-3 bg-[#451421] border border-[#713044]/50 rounded-xl px-4 py-3"
+                    >
+                      <div>
+                        <p className="font-semibold text-[#fff3e5]">
+                          {item.name}
                         </p>
 
+                        <p className="text-sm text-[#c8aeb4]">
+                          ₹{item.price} × {item.quantity}
+                        </p>
                       </div>
 
-                    )
-                  )}
-
+                      <p className="font-bold text-[#e7bd68] shrink-0">
+                        ₹{item.price * item.quantity}
+                      </p>
+                    </div>
+                  ))}
                 </div>
-
               </div>
 
-              {/* ================================= */}
-              {/* BATCHES */}
-              {/* ================================= */}
+              {/* ORDER BATCHES */}
 
-              {order.batches &&
-                order.batches.length >
-                  0 && (
-
-                <div className="border-t border-zinc-800 mt-6 pt-6">
-
-                  <h3 className="font-semibold text-lg mb-3">
+              {order.batches && order.batches.length > 0 && (
+                <div className="border-t border-[#713044] mt-6 pt-6">
+                  <h3 className="font-bold text-lg text-[#fff3e5] mb-3">
                     Order Batches
                   </h3>
 
                   <div className="space-y-3">
+                    {order.batches.map((batch, index) => (
+                      <div
+                        key={batch.id}
+                        className="bg-[#250910]/60 border border-[#713044]/60 rounded-xl p-4"
+                      >
+                        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                          <div>
+                            <p className="font-bold text-[#fff3e5]">
+                              Batch {index + 1}
+                            </p>
 
-                    {order.batches.map(
-                      (
-                        batch,
-                        index
-                      ) => (
-
-                        <div
-                          key={
-                            batch.id
-                          }
-                          className="bg-zinc-800 rounded-xl p-4"
-                        >
-
-                          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-
-                            <div>
-
-                              <p className="font-semibold">
-                                Batch{" "}
-                                {index +
-                                  1}
-                              </p>
-
-                              <p className="text-sm text-gray-500 mt-1">
-                                {new Date(
-                                  batch.createdAt
-                                ).toLocaleString()}
-                              </p>
-
-                            </div>
-
-                            <span
-                              className={`px-3 py-1 rounded-full text-sm font-semibold w-fit ${getStatusClass(
-                                batch.status
-                              )}`}
-                            >
-                              {
-                                batch.status
-                              }
-                            </span>
-
+                            <p className="text-sm text-[#a98b94] mt-1">
+                              {new Date(
+                                batch.createdAt
+                              ).toLocaleString()}
+                            </p>
                           </div>
 
-                          <div className="mt-3 space-y-2">
-
-                            {batch.items.map(
-                              (item) => (
-
-                                <div
-                                  key={
-                                    item.id
-                                  }
-                                  className="flex justify-between text-sm text-gray-300"
-                                >
-
-                                  <span>
-                                    {
-                                      item.quantity
-                                    }{" "}
-                                    ×{" "}
-                                    {
-                                      item.name
-                                    }
-                                  </span>
-
-                                  <span>
-                                    ₹
-                                    {item.price *
-                                      item.quantity}
-                                  </span>
-
-                                </div>
-
-                              )
-                            )}
-
-                          </div>
-
+                          <span
+                            className={`px-3 py-1 rounded-full text-sm font-bold w-fit ${getStatusClass(
+                              batch.status
+                            )}`}
+                          >
+                            {batch.status}
+                          </span>
                         </div>
 
-                      )
-                    )}
+                        <div className="mt-4 space-y-2">
+                          {batch.items.map((item) => (
+                            <div
+                              key={item.id}
+                              className="flex justify-between gap-3 text-sm text-[#c8aeb4]"
+                            >
+                              <span>
+                                {item.quantity} × {item.name}
+                              </span>
 
+                              <span className="text-[#e7bd68] shrink-0">
+                                ₹{item.price * item.quantity}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
                   </div>
-
                 </div>
-
               )}
 
-              {/* ================================= */}
               {/* SPECIAL INSTRUCTIONS */}
-              {/* ================================= */}
 
               {order.instructions && (
-
-                <div className="mt-6 rounded-xl bg-zinc-800 p-4">
-
-                  <p className="text-sm text-gray-400 mb-1">
+                <div className="mt-6 rounded-xl bg-[#451421] border border-[#713044]/60 p-4">
+                  <p className="text-sm text-[#e7bd68] font-semibold mb-1">
                     Special Instructions
                   </p>
 
-                  <p className="text-gray-200">
+                  <p className="text-[#fff3e5]">
                     {order.instructions}
                   </p>
-
                 </div>
-
               )}
 
-              {/* ================================= */}
               {/* ACTIONS */}
-              {/* ================================= */}
 
-              <div className="border-t border-zinc-800 mt-6 pt-6">
-
+              <div className="border-t border-[#713044] mt-6 pt-6">
                 {view === "Active" ? (
-
                   <>
-
-                    <p className="text-sm text-gray-500 mb-3">
+                    <p className="text-sm text-[#c8aeb4] mb-3">
                       Change Order Status
                     </p>
 
                     <div className="flex flex-wrap gap-3">
-
                       <Button
                         variant="secondary"
                         onClick={() =>
-                          updateStatus(
-                            order.id,
-                            "Pending"
-                          )
+                          updateStatus(order.id, "Pending")
                         }
                       >
                         Pending
@@ -855,10 +524,7 @@ function OrdersManagement() {
                       <Button
                         variant="primary"
                         onClick={() =>
-                          updateStatus(
-                            order.id,
-                            "Preparing"
-                          )
+                          updateStatus(order.id, "Preparing")
                         }
                       >
                         Preparing
@@ -867,10 +533,7 @@ function OrdersManagement() {
                       <Button
                         variant="success"
                         onClick={() =>
-                          updateStatus(
-                            order.id,
-                            "Ready"
-                          )
+                          updateStatus(order.id, "Ready")
                         }
                       >
                         Ready
@@ -879,10 +542,7 @@ function OrdersManagement() {
                       <Button
                         variant="secondary"
                         onClick={() =>
-                          updateStatus(
-                            order.id,
-                            "Completed"
-                          )
+                          updateStatus(order.id, "Completed")
                         }
                       >
                         Completed
@@ -890,47 +550,25 @@ function OrdersManagement() {
 
                       <Button
                         variant="danger"
-                        onClick={() =>
-                          deleteOrder(
-                            order.id
-                          )
-                        }
+                        onClick={() => deleteOrder(order.id)}
                       >
                         Delete
                       </Button>
-
                     </div>
-
                   </>
-
                 ) : (
-
-                  <div className="flex flex-wrap gap-3">
-
-                    <Button
-                      variant="danger"
-                      onClick={() =>
-                        deleteOrder(
-                          order.id
-                        )
-                      }
-                    >
-                      Delete Record
-                    </Button>
-
-                  </div>
-
+                  <Button
+                    variant="danger"
+                    onClick={() => deleteOrder(order.id)}
+                  >
+                    Delete Record
+                  </Button>
                 )}
-
               </div>
-
             </div>
-
-          )
-        )}
-
+          ))}
+        </div>
       </div>
-
     </AdminLayout>
   );
 }
