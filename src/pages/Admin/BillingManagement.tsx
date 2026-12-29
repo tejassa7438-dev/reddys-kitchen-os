@@ -13,6 +13,7 @@ import {
 import AdminLayout from "../../components/admin/AdminLayout";
 import Loading from "../../components/ui/Loading";
 import { orderService } from "../../services/orderService";
+import { billingOrderService } from "../../services/billingOrderService";
 
 import type { Order, PaymentMethod } from "../../types/order";
 
@@ -50,7 +51,7 @@ function BillingManagement() {
   const [processingOrder, setProcessingOrder] = useState<string | null>(null);
 
   useEffect(() => {
-    const unsubscribe = orderService.subscribeToOrders((data) => {
+    const unsubscribe = billingOrderService.subscribe((data) => {
       setOrders(data);
       setLoading(false);
     });
@@ -94,7 +95,7 @@ function BillingManagement() {
     }
   }
 
-  // iMin printer integration — existing print workflow preserved.
+  // Existing iMin printer integration preserved.
   async function printBill(order: Order) {
     if (order.paymentStatus !== "Paid") {
       toast.error("Please complete payment before printing the bill.");
@@ -311,9 +312,7 @@ function BillingManagement() {
                 <div
                   key={order.id}
                   className={`${panel} ${
-                    served
-                      ? "border-purple-500/60"
-                      : "border-[#713044]"
+                    served ? "border-purple-500/60" : "border-[#713044]"
                   }`}
                 >
                   <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-5">
