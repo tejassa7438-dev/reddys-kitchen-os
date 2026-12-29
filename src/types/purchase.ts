@@ -38,6 +38,13 @@ export interface PurchaseItem {
 
 export type PurchasePaymentStatus = "Paid" | "Unpaid" | "Partial";
 
+export interface PaymentCorrection {
+  previousAmountPaid: number;
+  correctedAmountPaid: number;
+  reason: string;
+  correctedAt: string;
+}
+
 export interface Purchase {
   id: string;
   supplierId: string;
@@ -49,6 +56,7 @@ export interface Purchase {
   total: number;
   amountPaid: number;
   paymentStatus: PurchasePaymentStatus;
+  paymentCorrections?: PaymentCorrection[];
   purchaseDate: string;
   notes: string;
   createdAt: string;
