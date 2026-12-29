@@ -20,14 +20,17 @@ import Loading from "../../components/ui/Loading";
 import StatCard from "../../components/ui/StatCard";
 
 import { menuService } from "../../services/menuService";
-import { orderService } from "../../services/orderService";
+import { dashboardService } from "../../services/dashboardService";
 
 import type { MenuItem } from "../../types/menu";
 import type { Order } from "../../types/order";
 
 function AdminDashboard() {
   const [menu, setMenu] = useState<MenuItem[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [activeOrders, setActiveOrders] = useState<Order[]>([]);
+  const [todayOrders, setTodayOrders] = useState<Order[]>([]);
+  const [unpaidOrders, setUnpaidOrders] = useState<Order[]>([]);
+  const [recentOrders, setRecentOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -35,57 +38,39 @@ function AdminDashboard() {
       setMenu(items);
     });
 
-    const unsubOrders = orderService.subscribeToOrders((items) => {
-      setOrders(items);
+    const unsubDashboard = dashboardService.subscribe((data) => {
+      setActiveOrders(data.activeOrders);
+      setTodayOrders(data.todayOrders);
+      setUnpaidOrders(data.unpaidOrders);
+      setRecentOrders(data.recentOrders);
       setLoading(false);
     });
 
     return () => {
       unsubMenu();
-      unsubOrders();
+      unsubDashboard();
     };
   }, []);
 
   const analytics = useMemo(() => {
-    const now = new Date();
-
-    const todayStart = new Date(now);
-    todayStart.setHours(0, 0, 0, 0);
-
-    const todayEnd = new Date(now);
-    todayEnd.setHours(23, 59, 59, 999);
-
-    const todayOrders = orders.filter((order) => {
-      const date = new Date(order.createdAt);
-      return date >= todayStart && date <= todayEnd;
-    });
-
     const paidOrders = todayOrders.filter(
       (order) => order.paymentStatus === "Paid"
     );
 
-    const paymentPending = orders.filter(
-      (order) => order.paymentStatus !== "Paid"
-    );
-
-    const pending = orders.filter(
+    const pending = activeOrders.filter(
       (order) => order.status === "Pending"
     ).length;
 
-    const preparing = orders.filter(
+    const preparing = activeOrders.filter(
       (order) => order.status === "Preparing"
     ).length;
 
-    const ready = orders.filter(
+    const ready = activeOrders.filter(
       (order) => order.status === "Ready"
     ).length;
 
-    const served = orders.filter(
+    const servedToday = todayOrders.filter(
       (order) => order.status === "Completed"
-    ).length;
-
-    const active = orders.filter(
-      (order) => order.status !== "Completed"
     ).length;
 
     const todayRevenue = paidOrders.reduce(
@@ -164,28 +149,23 @@ function AdminDashboard() {
       .slice(0, 5);
 
     const occupiedTables = new Set(
-      orders
-        .filter((order) => order.status !== "Completed")
-        .map((order) => order.table)
+      activeOrders.map((order) => order.table)
     );
 
-    const recent = [...orders]
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() -
-          new Date(a.createdAt).getTime()
-      )
-      .slice(0, 6);
+    const paymentPendingValue = unpaidOrders.reduce(
+      (sum, order) => sum + order.total,
+      0
+    );
 
     return {
-      todayOrders,
       paidOrders,
       pending,
       preparing,
       ready,
-      served,
-      active,
-      paymentPending,
+      servedToday,
+      active: activeOrders.length,
+      paymentPending: unpaidOrders,
+      paymentPendingValue,
       todayRevenue,
       cashRevenue,
       upiRevenue,
@@ -193,9 +173,14 @@ function AdminDashboard() {
       bestSellers,
       topTables,
       occupiedTables,
-      recent,
+      recent: recentOrders,
     };
-  }, [orders]);
+  }, [
+    activeOrders,
+    todayOrders,
+    unpaidOrders,
+    recentOrders,
+  ]);
 
   if (loading) {
     return <Loading />;
@@ -263,7 +248,7 @@ function AdminDashboard() {
 
             <StatCard
               title="Today's Orders"
-              value={analytics.todayOrders.length}
+              value={todayOrders.length}
               color="bg-blue-700"
               icon={<ClipboardList />}
             />
@@ -327,8 +312,8 @@ function AdminDashboard() {
                 bg: "bg-green-500/10",
               },
               {
-                label: "Served",
-                value: analytics.served,
+                label: "Served Today",
+                value: analytics.servedToday,
                 icon: <CheckCircle />,
                 color: "text-purple-300",
                 bg: "bg-purple-500/10",
@@ -481,6 +466,10 @@ function AdminDashboard() {
                   <p className="text-sm text-[#c8aeb4] mt-1">
                     Orders awaiting payment
                   </p>
+
+                  <p className="text-sm text-red-300 mt-1 font-semibold">
+                    Pending value: ₹{analytics.paymentPendingValue}
+                  </p>
                 </div>
               </div>
             </div>
@@ -519,7 +508,7 @@ function AdminDashboard() {
             <div className={panel}>
               <p className="text-[#c8aeb4]">Orders Today</p>
               <p className="text-4xl font-black text-blue-300 mt-3">
-                {analytics.todayOrders.length}
+                {todayOrders.length}
               </p>
             </div>
           </div>
@@ -540,7 +529,7 @@ function AdminDashboard() {
               <div>
                 <h2 className="text-xl font-bold">Best Sellers</h2>
                 <p className="text-[#c8aeb4] text-sm">
-                  Based on paid orders
+                  Based on paid orders today
                 </p>
               </div>
             </div>
