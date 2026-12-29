@@ -71,6 +71,14 @@ function PurchaseManagement() {
   const [saving, setSaving] = useState(false);
   const [paymentSaving, setPaymentSaving] = useState<string | null>(null);
 
+  const [editingPaymentPurchase, setEditingPaymentPurchase] =
+    useState<Purchase | null>(null);
+  const [correctedPaymentAmount, setCorrectedPaymentAmount] =
+    useState("");
+  const [paymentCorrectionReason, setPaymentCorrectionReason] =
+    useState("");
+  const [correctionSaving, setCorrectionSaving] = useState(false);
+
   const [pageNumber, setPageNumber] = useState(1);
   const [pageCursors, setPageCursors] = useState<
     Array<QueryDocumentSnapshot<DocumentData> | null>
@@ -541,6 +549,74 @@ function PurchaseManagement() {
       );
     } finally {
       setPaymentSaving(null);
+    }
+  };
+
+  const startEditingPayment = (purchase: Purchase) => {
+    setEditingPaymentPurchase(purchase);
+    setCorrectedPaymentAmount(String(purchase.amountPaid || 0));
+    setPaymentCorrectionReason("");
+  };
+
+  const cancelPaymentCorrection = () => {
+    setEditingPaymentPurchase(null);
+    setCorrectedPaymentAmount("");
+    setPaymentCorrectionReason("");
+  };
+
+  const savePaymentCorrection = async (purchase: Purchase) => {
+    if (correctionSaving) return;
+
+    const correctedAmount = Number(correctedPaymentAmount);
+
+    if (
+      correctedPaymentAmount.trim() === "" ||
+      !Number.isFinite(correctedAmount) ||
+      correctedAmount < 0 ||
+      correctedAmount > purchase.total
+    ) {
+      toast.error(
+        "Enter a valid paid amount between ₹0 and the purchase total."
+      );
+      return;
+    }
+
+    if (!paymentCorrectionReason.trim()) {
+      toast.error("Enter a reason for correcting this payment.");
+      return;
+    }
+
+    if (correctedAmount === purchase.amountPaid) {
+      toast.error(
+        "The corrected amount is the same as the current paid amount."
+      );
+      return;
+    }
+
+    setCorrectionSaving(true);
+
+    try {
+      await purchaseService.correctPayment(
+        purchase.id,
+        correctedAmount,
+        paymentCorrectionReason.trim()
+      );
+
+      toast.success("Payment amount corrected successfully.");
+
+      cancelPaymentCorrection();
+
+      await loadPurchasePage(currentCursor, pageNumber);
+    } catch (error) {
+      console.error("Payment correction failed:", error);
+
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not correct payment."
+      );
+    } finally {
+      setCorrectionSaving(false);
     }
   };
 
@@ -1065,16 +1141,151 @@ function PurchaseManagement() {
                         {formatCurrency(purchase.total)}
                       </p>
 
-                      <button
-                        type="button"
-                        onClick={() => startEditingPurchase(purchase)}
-                        disabled={saving || !!editingPurchase}
-                        className="mt-3 px-5 py-2 rounded-lg bg-blue-700 hover:bg-blue-600 font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
-                      >
-                        Edit Purchase
-                      </button>
+                      <div className="mt-3 flex flex-wrap gap-2 lg:justify-end">
+                        <button
+                          type="button"
+                          onClick={() => startEditingPurchase(purchase)}
+                          disabled={
+                            saving ||
+                            !!editingPurchase ||
+                            !!editingPaymentPurchase
+                          }
+                          className="px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-600 font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          Edit Purchase
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => startEditingPayment(purchase)}
+                          disabled={
+                            !!editingPurchase || correctionSaving
+                          }
+                          className="px-4 py-2 rounded-lg bg-amber-700 hover:bg-amber-600 font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          Edit Payment
+                        </button>
+                      </div>
                     </div>
                   </div>
+
+                  {editingPaymentPurchase?.id === purchase.id && (
+                    <div className="mt-5 rounded-xl border border-[#e7bd68]/50 bg-[#250910] p-4">
+                      <h4 className="font-bold text-[#e7bd68]">
+                        Correct recorded payment
+                      </h4>
+
+                      <p className="text-sm text-[#c8aeb4] mt-1">
+                        Change the total amount recorded as paid. You can set it to ₹0 if the payment was entered by mistake.
+                      </p>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                        <div>
+                          <label className={labelClass}>
+                            Correct total amount paid (₹)
+                          </label>
+
+                          <input
+                            type="number"
+                            min="0"
+                            max={purchase.total}
+                            step="0.01"
+                            value={correctedPaymentAmount}
+                            onChange={(e) =>
+                              setCorrectedPaymentAmount(e.target.value)
+                            }
+                            className={inputClass}
+                          />
+
+                          <p className="text-xs text-[#c8aeb4] mt-1">
+                            Currently recorded:{" "}
+                            {formatCurrency(purchase.amountPaid)}
+                          </p>
+                        </div>
+
+                        <div>
+                          <label className={labelClass}>
+                            Reason for correction *
+                          </label>
+
+                          <textarea
+                            rows={2}
+                            value={paymentCorrectionReason}
+                            onChange={(e) =>
+                              setPaymentCorrectionReason(e.target.value)
+                            }
+                            placeholder="Example: Payment was marked paid by mistake."
+                            className={`${inputClass} resize-y`}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-3 mt-4">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void savePaymentCorrection(purchase)
+                          }
+                          disabled={correctionSaving}
+                          className="px-5 py-3 rounded-xl bg-amber-700 hover:bg-amber-600 font-bold disabled:opacity-50"
+                        >
+                          {correctionSaving
+                            ? "Saving..."
+                            : "Save Payment Correction"}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={cancelPaymentCorrection}
+                          disabled={correctionSaving}
+                          className="px-5 py-3 rounded-xl border border-[#713044] bg-[#35101a] hover:bg-[#451421] font-semibold disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {purchase.paymentCorrections?.length ? (
+                    <div className="mt-5 rounded-xl border border-[#713044] bg-[#250910] p-4">
+                      <h4 className="font-semibold text-[#e7bd68]">
+                        Payment correction history
+                      </h4>
+
+                      <div className="space-y-3 mt-3">
+                        {purchase.paymentCorrections.map(
+                          (correction, index) => (
+                            <div
+                              key={index}
+                              className="border-t border-[#713044]/60 pt-3 text-sm"
+                            >
+                              <p>
+                                {formatCurrency(
+                                  correction.previousAmountPaid
+                                )}
+                                {" → "}
+                                <span className="font-semibold text-green-300">
+                                  {formatCurrency(
+                                    correction.correctedAmountPaid
+                                  )}
+                                </span>
+                              </p>
+
+                              <p className="text-[#c8aeb4] mt-1">
+                                Reason: {correction.reason}
+                              </p>
+
+                              <p className="text-xs text-[#a98b94] mt-1">
+                                {new Date(
+                                  correction.correctedAt
+                                ).toLocaleString("en-IN")}
+                              </p>
+                            </div>
+                          )
+                        )}
+                      </div>
+                    </div>
+                  ) : null}
 
                   <div className="overflow-x-auto mt-5">
                     <table className="w-full text-sm min-w-[480px]">
