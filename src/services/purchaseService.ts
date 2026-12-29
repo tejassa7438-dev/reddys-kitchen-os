@@ -14,6 +14,7 @@ import {
 
 import { db } from "./firebase";
 import type {
+  PaymentCorrection,
   Purchase,
   PurchaseItem,
   PurchasePaymentStatus,
@@ -470,6 +471,7 @@ export const purchaseService = {
         total,
         amountPaid: oldPurchase.amountPaid,
         paymentStatus: paymentStatus(oldPurchase.amountPaid, total),
+        paymentCorrections: oldPurchase.paymentCorrections || [],
         purchaseDate: data.purchaseDate,
         notes: clean(data.notes),
         createdAt: oldPurchase.createdAt,
@@ -558,6 +560,70 @@ export const purchaseService = {
       transaction.update(purchaseRef, {
         amountPaid: newAmountPaid,
         paymentStatus: paymentStatus(newAmountPaid, purchase.total),
+        updatedAt: now,
+      });
+    });
+  },
+
+  async correctPayment(
+    purchaseId: string,
+    correctedAmountPaid: number,
+    reason: string
+  ): Promise<void> {
+    if (!purchaseId) {
+      throw new Error("Purchase ID is required.");
+    }
+
+    if (!validNumber(correctedAmountPaid)) {
+      throw new Error("Enter a valid corrected payment amount.");
+    }
+
+    const correctionReason = clean(reason);
+
+    if (!correctionReason) {
+      throw new Error("Enter a reason for correcting this payment.");
+    }
+
+    const purchaseRef = doc(purchasesCollection, purchaseId);
+    const now = new Date().toISOString();
+
+    await runTransaction(db, async (transaction) => {
+      const snapshot = await transaction.get(purchaseRef);
+
+      if (!snapshot.exists()) {
+        throw new Error("Purchase record not found.");
+      }
+
+      const purchase = snapshot.data() as Omit<Purchase, "id">;
+
+      if (correctedAmountPaid > purchase.total) {
+        throw new Error(
+          "Corrected amount paid cannot exceed the purchase total."
+        );
+      }
+
+      const previousCorrections: PaymentCorrection[] =
+        Array.isArray(purchase.paymentCorrections)
+          ? purchase.paymentCorrections
+          : [];
+
+      const correction: PaymentCorrection = {
+        previousAmountPaid: Number(purchase.amountPaid || 0),
+        correctedAmountPaid,
+        reason: correctionReason,
+        correctedAt: now,
+      };
+
+      transaction.update(purchaseRef, {
+        amountPaid: correctedAmountPaid,
+        paymentStatus: paymentStatus(
+          correctedAmountPaid,
+          purchase.total
+        ),
+        paymentCorrections: [
+          ...previousCorrections,
+          correction,
+        ],
         updatedAt: now,
       });
     });
