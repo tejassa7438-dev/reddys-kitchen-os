@@ -170,7 +170,6 @@ export const purchaseService = {
       );
 
       const purchaseItems: PurchaseItem[] = [];
-      let subtotal = 0;
 
       const stockUpdates: Array<{
         ref: typeof inventoryRefs[number];
@@ -203,8 +202,6 @@ export const purchaseService = {
           (input.quantity * input.unitPrice).toFixed(2)
         );
 
-        subtotal += lineTotal;
-
         purchaseItems.push({
           inventoryItemId: snapshot.id,
           name: inventoryItem.name,
@@ -224,7 +221,7 @@ export const purchaseService = {
         });
       }
 
-      subtotal = Number(subtotal.toFixed(2));
+      const subtotal = calculateSubtotal(purchaseItems);
 
       if (data.discount > subtotal) {
         throw new Error("Discount cannot exceed the purchase subtotal.");
@@ -365,8 +362,6 @@ export const purchaseService = {
 
       const purchaseItems: PurchaseItem[] = [];
 
-      let subtotal = 0;
-
       for (const input of data.items) {
         const itemIndex = allItemIds.indexOf(input.inventoryItemId);
         const snapshot = inventorySnapshots[itemIndex];
@@ -389,8 +384,6 @@ export const purchaseService = {
           (input.quantity * input.unitPrice).toFixed(2)
         );
 
-        subtotal += lineTotal;
-
         purchaseItems.push({
           inventoryItemId: snapshot.id,
           name: inventoryItem.name,
@@ -401,7 +394,7 @@ export const purchaseService = {
         });
       }
 
-      subtotal = Number(subtotal.toFixed(2));
+      const subtotal = calculateSubtotal(purchaseItems);
 
       if (data.discount > subtotal) {
         throw new Error("Discount cannot exceed the purchase subtotal.");
@@ -506,7 +499,10 @@ export const purchaseService = {
           transaction.set(movementRef, movement);
         }
 
-        if (change.quantityChange !== 0 || change.unitPrice !== undefined) {
+        if (
+          change.quantityChange !== 0 ||
+          change.unitPrice !== undefined
+        ) {
           const updates: Record<string, unknown> = {
             updatedAt: now,
           };
