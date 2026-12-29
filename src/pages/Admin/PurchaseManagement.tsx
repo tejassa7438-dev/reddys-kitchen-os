@@ -47,6 +47,7 @@ const emptySupplierForm: SupplierForm = {
 const today = () => {
   const date = new Date();
   const offset = date.getTimezoneOffset();
+
   return new Date(date.getTime() - offset * 60000)
     .toISOString()
     .slice(0, 10);
@@ -88,6 +89,9 @@ function PurchaseManagement() {
   const [supplierForm, setSupplierForm] =
     useState<SupplierForm>({ ...emptySupplierForm });
 
+  const [editingPurchase, setEditingPurchase] =
+    useState<Purchase | null>(null);
+
   const [supplierId, setSupplierId] = useState("");
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [purchaseDate, setPurchaseDate] = useState(today());
@@ -97,6 +101,7 @@ function PurchaseManagement() {
   ]);
   const [discount, setDiscount] = useState(0);
   const [amountPaid, setAmountPaid] = useState(0);
+
   const [paymentInputs, setPaymentInputs] =
     useState<Record<string, string>>({});
 
@@ -117,11 +122,13 @@ function PurchaseManagement() {
       setPageNumber(page);
     } catch (error) {
       console.error("Purchase history loading failed:", error);
+
       setPurchaseError(
         error instanceof Error
           ? error.message
           : "Could not load purchase history."
       );
+
       toast.error("Could not load purchase history.");
     } finally {
       setPurchaseLoading(false);
@@ -235,6 +242,7 @@ function PurchaseManagement() {
           editingSupplier.id,
           cleanForm
         );
+
         toast.success("Supplier updated successfully.");
       } else {
         await supplierService.addSupplier(cleanForm);
@@ -244,6 +252,7 @@ function PurchaseManagement() {
       resetSupplierForm();
     } catch (error) {
       console.error("Supplier save failed:", error);
+
       toast.error(
         error instanceof Error
           ? error.message
@@ -262,7 +271,9 @@ function PurchaseManagement() {
       );
 
       toast.success(
-        supplier.active ? "Supplier deactivated." : "Supplier activated."
+        supplier.active
+          ? "Supplier deactivated."
+          : "Supplier activated."
       );
     } catch (error) {
       console.error("Supplier status update failed:", error);
@@ -271,6 +282,7 @@ function PurchaseManagement() {
   };
 
   const resetPurchaseForm = () => {
+    setEditingPurchase(null);
     setSupplierId("");
     setInvoiceNumber("");
     setPurchaseDate(today());
@@ -280,6 +292,53 @@ function PurchaseManagement() {
     ]);
     setDiscount(0);
     setAmountPaid(0);
+  };
+
+  const startEditingPurchase = (purchase: Purchase) => {
+    const supplierIsActive = suppliers.some(
+      (supplier) =>
+        supplier.id === purchase.supplierId && supplier.active
+    );
+
+    if (!supplierIsActive) {
+      toast.error(
+        "This purchase belongs to an inactive supplier. Activate the supplier before editing."
+      );
+      return;
+    }
+
+    const unavailableItems = purchase.items.filter(
+      (purchaseItem) =>
+        !activeInventory.some(
+          (item) => item.id === purchaseItem.inventoryItemId
+        )
+    );
+
+    if (unavailableItems.length > 0) {
+      toast.error(
+        "One or more purchased inventory items are inactive or unavailable. Activate them before editing this purchase."
+      );
+      return;
+    }
+
+    setEditingPurchase(purchase);
+    setSupplierId(purchase.supplierId);
+    setInvoiceNumber(purchase.invoiceNumber || "");
+    setPurchaseDate(purchase.purchaseDate);
+    setPurchaseNotes(purchase.notes || "");
+    setDiscount(purchase.discount || 0);
+    setAmountPaid(purchase.amountPaid || 0);
+
+    setPurchaseRows(
+      purchase.items.map((item) => ({
+        inventoryItemId: item.inventoryItemId,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+      }))
+    );
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    toast("Purchase loaded for editing.");
   };
 
   const addPurchaseRow = () => {
@@ -310,7 +369,9 @@ function PurchaseManagement() {
   };
 
   const removePurchaseRow = (index: number) => {
-    setPurchaseRows((rows) => rows.filter((_, i) => i !== index));
+    setPurchaseRows((rows) =>
+      rows.filter((_, rowIndex) => rowIndex !== index)
+    );
   };
 
   const savePurchase = async () => {
@@ -359,48 +420,82 @@ function PurchaseManagement() {
       return;
     }
 
-    if (!Number.isFinite(discount) || discount < 0 || discount > subtotal) {
+    if (
+      !Number.isFinite(discount) ||
+      discount < 0 ||
+      discount > subtotal
+    ) {
       toast.error("Enter a valid discount.");
       return;
     }
 
     if (
-      !Number.isFinite(amountPaid) ||
-      amountPaid < 0 ||
-      amountPaid > purchaseTotal
+      !editingPurchase &&
+      (
+        !Number.isFinite(amountPaid) ||
+        amountPaid < 0 ||
+        amountPaid > purchaseTotal
+      )
     ) {
       toast.error("Enter a valid amount paid.");
+      return;
+    }
+
+    if (
+      editingPurchase &&
+      purchaseTotal < editingPurchase.amountPaid
+    ) {
+      toast.error(
+        "Purchase total cannot be less than the amount already paid."
+      );
       return;
     }
 
     setSaving(true);
 
     try {
-      const id = await purchaseService.createPurchase({
+      const purchaseData = {
         supplierId,
         invoiceNumber: invoiceNumber.trim(),
         purchaseDate,
         notes: purchaseNotes.trim(),
         discount,
-        amountPaid,
         items: purchaseRows.map((row) => ({
           inventoryItemId: row.inventoryItemId,
           quantity: row.quantity,
           unitPrice: row.unitPrice,
         })),
-      });
+      };
 
-      toast.success(`Purchase recorded successfully. ID: ${id}`);
+      if (editingPurchase) {
+        await purchaseService.updatePurchase(
+          editingPurchase.id,
+          purchaseData
+        );
+
+        toast.success(
+          "Purchase updated successfully. Inventory stock has been reconciled."
+        );
+      } else {
+        const id = await purchaseService.createPurchase({
+          ...purchaseData,
+          amountPaid,
+        });
+
+        toast.success(`Purchase recorded successfully. ID: ${id}`);
+      }
+
       resetPurchaseForm();
 
       setPageCursors([null]);
       await loadPurchasePage(null, 1);
     } catch (error) {
-      console.error("Purchase creation failed:", error);
+      console.error("Purchase save failed:", error);
+
       toast.error(
         error instanceof Error
           ? error.message
-          : "Could not record purchase."
+          : "Could not save purchase."
       );
     } finally {
       setSaving(false);
@@ -438,6 +533,7 @@ function PurchaseManagement() {
       await loadPurchasePage(currentCursor, pageNumber);
     } catch (error) {
       console.error("Supplier payment failed:", error);
+
       toast.error(
         error instanceof Error
           ? error.message
@@ -461,7 +557,8 @@ function PurchaseManagement() {
     if (pageNumber <= 1 || purchaseLoading) return;
 
     const previousCursors = pageCursors.slice(0, -1);
-    const previousCursor = previousCursors[previousCursors.length - 1] ?? null;
+    const previousCursor =
+      previousCursors[previousCursors.length - 1] ?? null;
 
     setPageCursors(previousCursors);
     await loadPurchasePage(previousCursor, pageNumber - 1);
@@ -504,7 +601,7 @@ function PurchaseManagement() {
         </h1>
 
         <p className="text-[#c8aeb4] mt-2">
-          Manage suppliers, record purchases and track supplier payments.
+          Manage suppliers, record purchases, edit purchase history and track supplier payments.
         </p>
       </div>
 
@@ -538,17 +635,35 @@ function PurchaseManagement() {
         </div>
       </div>
 
-      {/* PURCHASE ENTRY */}
+      {/* PURCHASE ENTRY AND EDIT FORM */}
 
       <section className={`${panel} mb-8`}>
         <div className="mb-6">
           <p className="text-xs uppercase tracking-widest text-[#e7bd68] font-bold mb-2">
             Stock Procurement
           </p>
-          <h2 className="text-2xl font-bold">Record New Purchase</h2>
+
+          <h2 className="text-2xl font-bold">
+            {editingPurchase ? "Edit Purchase Record" : "Record New Purchase"}
+          </h2>
+
           <p className="text-sm text-[#c8aeb4] mt-2">
-            Recording a purchase automatically increases the selected inventory stock.
+            {editingPurchase
+              ? "Update the purchase details. Inventory stock will be adjusted automatically."
+              : "Recording a purchase automatically increases the selected inventory stock."}
           </p>
+
+          {editingPurchase && (
+            <div className="mt-4 rounded-xl border border-[#e7bd68]/40 bg-[#250910] p-4">
+              <p className="font-semibold text-[#e7bd68]">
+                Editing purchase: {editingPurchase.id}
+              </p>
+              <p className="text-sm text-[#c8aeb4] mt-1">
+                Previously paid: {formatCurrency(editingPurchase.amountPaid)}.
+                This payment amount will be preserved.
+              </p>
+            </div>
+          )}
         </div>
 
         {activeSuppliers.length === 0 || activeInventory.length === 0 ? (
@@ -625,7 +740,10 @@ function PurchaseManagement() {
                       className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end bg-[#451421] border border-[#713044]/70 rounded-xl p-4"
                     >
                       <div className="md:col-span-5">
-                        <label className={labelClass}>Inventory Item</label>
+                        <label className={labelClass}>
+                          Inventory Item
+                        </label>
+
                         <select
                           value={row.inventoryItemId}
                           onChange={(e) =>
@@ -634,12 +752,14 @@ function PurchaseManagement() {
                           className={inputClass}
                         >
                           <option value="">Select item</option>
+
                           {activeInventory.map((item) => (
                             <option key={item.id} value={item.id}>
                               {item.name} ({item.currentStock} {item.unit} in stock)
                             </option>
                           ))}
                         </select>
+
                         {selectedItem && (
                           <p className="text-xs text-[#c8aeb4] mt-2">
                             Unit: {selectedItem.unit} · Current stock: {selectedItem.currentStock}
@@ -664,7 +784,9 @@ function PurchaseManagement() {
                       </div>
 
                       <div className="md:col-span-2">
-                        <label className={labelClass}>Unit Price (₹)</label>
+                        <label className={labelClass}>
+                          Unit Price (₹)
+                        </label>
                         <input
                           type="number"
                           min="0"
@@ -734,30 +856,67 @@ function PurchaseManagement() {
                 </div>
 
                 <div className="flex justify-between gap-4 border-t border-[#713044] pt-4">
-                  <span className="font-bold text-[#e7bd68]">Purchase Total</span>
+                  <span className="font-bold text-[#e7bd68]">
+                    Purchase Total
+                  </span>
                   <strong className="text-xl text-[#e7bd68]">
                     {formatCurrency(purchaseTotal)}
                   </strong>
                 </div>
 
-                <div>
-                  <label className={labelClass}>Amount Paid Now (₹)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={amountPaid}
-                    onChange={(e) => setAmountPaid(Number(e.target.value))}
-                    className={inputClass}
-                  />
-                </div>
+                {editingPurchase ? (
+                  <>
+                    <div className="flex justify-between gap-4">
+                      <span className="text-[#c8aeb4]">Already Paid</span>
+                      <strong className="text-green-300">
+                        {formatCurrency(editingPurchase.amountPaid)}
+                      </strong>
+                    </div>
 
-                <div className="flex justify-between gap-4 border-t border-[#713044] pt-4">
-                  <span className="text-[#c8aeb4]">Remaining Balance</span>
-                  <strong className="text-red-300">
-                    {formatCurrency(Math.max(0, purchaseTotal - amountPaid))}
-                  </strong>
-                </div>
+                    <div className="flex justify-between gap-4 border-t border-[#713044] pt-4">
+                      <span className="text-[#c8aeb4]">
+                        New Outstanding
+                      </span>
+                      <strong className="text-red-300">
+                        {formatCurrency(
+                          Math.max(
+                            0,
+                            purchaseTotal - editingPurchase.amountPaid
+                          )
+                        )}
+                      </strong>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <label className={labelClass}>
+                        Amount Paid Now (₹)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={amountPaid}
+                        onChange={(e) =>
+                          setAmountPaid(Number(e.target.value))
+                        }
+                        className={inputClass}
+                      />
+                    </div>
+
+                    <div className="flex justify-between gap-4 border-t border-[#713044] pt-4">
+                      <span className="text-[#c8aeb4]">
+                        Remaining Balance
+                      </span>
+                      <strong className="text-red-300">
+                        {formatCurrency(
+                          Math.max(0, purchaseTotal - amountPaid)
+                        )}
+                      </strong>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -768,7 +927,11 @@ function PurchaseManagement() {
                 disabled={saving}
                 className={primaryButton}
               >
-                {saving ? "Recording Purchase..." : "Save Purchase & Update Stock"}
+                {saving
+                  ? "Saving..."
+                  : editingPurchase
+                    ? "Save Purchase Changes"
+                    : "Save Purchase & Update Stock"}
               </button>
 
               <button
@@ -777,7 +940,7 @@ function PurchaseManagement() {
                 disabled={saving}
                 className="px-5 py-3 rounded-xl border border-[#713044] bg-[#250910] hover:bg-[#451421] font-semibold"
               >
-                Clear Purchase
+                {editingPurchase ? "Cancel Editing" : "Clear Purchase"}
               </button>
             </div>
           </>
@@ -792,7 +955,9 @@ function PurchaseManagement() {
             <p className="text-xs uppercase tracking-widest text-[#e7bd68] font-bold mb-2">
               Purchase Records
             </p>
+
             <h2 className="text-2xl font-bold">Purchase History</h2>
+
             <p className="text-sm text-[#c8aeb4] mt-1">
               Showing up to {PAGE_SIZE} records per page.
             </p>
@@ -822,10 +987,16 @@ function PurchaseManagement() {
             <p className="font-semibold text-red-300">
               Could not load purchase history.
             </p>
-            <p className="text-sm text-[#c8aeb4] mt-2">{purchaseError}</p>
+
+            <p className="text-sm text-[#c8aeb4] mt-2">
+              {purchaseError}
+            </p>
+
             <button
               type="button"
-              onClick={() => void loadPurchasePage(currentCursor, pageNumber)}
+              onClick={() =>
+                void loadPurchasePage(currentCursor, pageNumber)
+              }
               className={`${primaryButton} mt-4`}
             >
               Retry
@@ -834,7 +1005,10 @@ function PurchaseManagement() {
         ) : purchases.length === 0 ? (
           <div className="text-center py-10 bg-[#451421] border border-[#713044] rounded-xl">
             <div className="text-4xl mb-3">🧾</div>
-            <p className="font-semibold">No purchases recorded on this page.</p>
+            <p className="font-semibold">
+              No purchases recorded on this page.
+            </p>
+
             {pageNumber === 1 && (
               <p className="text-sm text-[#c8aeb4] mt-2">
                 Your recorded supplier purchases will appear here.
@@ -875,16 +1049,30 @@ function PurchaseManagement() {
                       </div>
 
                       <div className="text-sm text-[#c8aeb4] mt-2 space-y-1">
-                        <p>Invoice: {purchase.invoiceNumber || "Not provided"}</p>
+                        <p>
+                          Invoice: {purchase.invoiceNumber || "Not provided"}
+                        </p>
                         <p>Date: {purchase.purchaseDate}</p>
                       </div>
                     </div>
 
                     <div className="lg:text-right">
-                      <p className="text-xs text-[#c8aeb4]">Purchase Total</p>
+                      <p className="text-xs text-[#c8aeb4]">
+                        Purchase Total
+                      </p>
+
                       <p className="text-2xl font-black text-[#e7bd68]">
                         {formatCurrency(purchase.total)}
                       </p>
+
+                      <button
+                        type="button"
+                        onClick={() => startEditingPurchase(purchase)}
+                        disabled={saving || !!editingPurchase}
+                        className="mt-3 px-5 py-2 rounded-lg bg-blue-700 hover:bg-blue-600 font-semibold disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        Edit Purchase
+                      </button>
                     </div>
                   </div>
 
@@ -898,6 +1086,7 @@ function PurchaseManagement() {
                           <th className="py-2 pl-3 text-right">Total</th>
                         </tr>
                       </thead>
+
                       <tbody>
                         {purchase.items.map((item, index) => (
                           <tr
@@ -905,12 +1094,15 @@ function PurchaseManagement() {
                             className="border-b border-[#713044]/40"
                           >
                             <td className="py-3 pr-3">{item.name}</td>
+
                             <td className="py-3 px-3">
                               {item.quantity} {item.unit}
                             </td>
+
                             <td className="py-3 px-3">
                               {formatCurrency(item.unitPrice)}
                             </td>
+
                             <td className="py-3 pl-3 text-right font-semibold">
                               {formatCurrency(item.total)}
                             </td>
@@ -1036,11 +1228,17 @@ function PurchaseManagement() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
-            <label className={labelClass}>Supplier / Business Name *</label>
+            <label className={labelClass}>
+              Supplier / Business Name *
+            </label>
+
             <input
               value={supplierForm.name}
               onChange={(e) =>
-                setSupplierForm({ ...supplierForm, name: e.target.value })
+                setSupplierForm({
+                  ...supplierForm,
+                  name: e.target.value,
+                })
               }
               placeholder="Supplier business name"
               className={inputClass}
@@ -1049,6 +1247,7 @@ function PurchaseManagement() {
 
           <div>
             <label className={labelClass}>Contact Person</label>
+
             <input
               value={supplierForm.contactPerson}
               onChange={(e) =>
@@ -1064,11 +1263,15 @@ function PurchaseManagement() {
 
           <div>
             <label className={labelClass}>Phone Number *</label>
+
             <input
               type="tel"
               value={supplierForm.phone}
               onChange={(e) =>
-                setSupplierForm({ ...supplierForm, phone: e.target.value })
+                setSupplierForm({
+                  ...supplierForm,
+                  phone: e.target.value,
+                })
               }
               placeholder="Supplier phone number"
               className={inputClass}
@@ -1077,11 +1280,15 @@ function PurchaseManagement() {
 
           <div>
             <label className={labelClass}>Email Address</label>
+
             <input
               type="email"
               value={supplierForm.email}
               onChange={(e) =>
-                setSupplierForm({ ...supplierForm, email: e.target.value })
+                setSupplierForm({
+                  ...supplierForm,
+                  email: e.target.value,
+                })
               }
               placeholder="supplier@example.com"
               className={inputClass}
@@ -1090,11 +1297,15 @@ function PurchaseManagement() {
 
           <div className="md:col-span-2">
             <label className={labelClass}>Address</label>
+
             <textarea
               rows={2}
               value={supplierForm.address}
               onChange={(e) =>
-                setSupplierForm({ ...supplierForm, address: e.target.value })
+                setSupplierForm({
+                  ...supplierForm,
+                  address: e.target.value,
+                })
               }
               placeholder="Supplier address"
               className={`${inputClass} resize-y`}
@@ -1103,11 +1314,15 @@ function PurchaseManagement() {
 
           <div className="md:col-span-2">
             <label className={labelClass}>Notes</label>
+
             <textarea
               rows={2}
               value={supplierForm.notes}
               onChange={(e) =>
-                setSupplierForm({ ...supplierForm, notes: e.target.value })
+                setSupplierForm({
+                  ...supplierForm,
+                  notes: e.target.value,
+                })
               }
               placeholder="Products supplied, delivery details, payment terms..."
               className={`${inputClass} resize-y`}
@@ -1127,6 +1342,7 @@ function PurchaseManagement() {
                 }
                 className="w-5 h-5 accent-green-500"
               />
+
               <span className="font-semibold">Active supplier</span>
             </label>
           </div>
@@ -1165,6 +1381,7 @@ function PurchaseManagement() {
         <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
           <div>
             <h2 className="text-2xl font-bold">Supplier Directory</h2>
+
             <p className="text-sm text-[#c8aeb4] mt-1">
               {filteredSuppliers.length} supplier
               {filteredSuppliers.length === 1 ? "" : "s"} displayed
@@ -1194,6 +1411,7 @@ function PurchaseManagement() {
           <div className="text-center py-10 bg-[#451421] border border-[#713044] rounded-xl">
             <div className="text-4xl mb-3">📦</div>
             <p className="font-semibold">No suppliers found.</p>
+
             <p className="text-sm text-[#c8aeb4] mt-2">
               Add a supplier or change your search.
             </p>
